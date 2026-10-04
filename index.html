@@ -4868,6 +4868,7 @@
                 };
             }
             async function saveMesForEmail(email, m, state, year = getActiveYear()) {
+                if (!isAdm) return false;
                 const owner = dataEmail(email);
                 const payload = {
                     email: owner,
@@ -5485,11 +5486,13 @@
                 MESES.forEach((m) => {
                     recalcGastosAdelantosFromDiasGuardados(m);
                 });
-                cleanupMonths.forEach((m) => {
-                    saveMesForEmail(owner, m, nextMD[m]).then((ok) => {
-                        if (owner === currentDataEmail()) setCloud(ok);
+                if (isAdm) {
+                    cleanupMonths.forEach((m) => {
+                        saveMesForEmail(owner, m, nextMD[m]).then((ok) => {
+                            if (owner === currentDataEmail()) setCloud(ok);
+                        });
                     });
-                });
+                }
                 return true;
             }
 
@@ -7988,21 +7991,21 @@
                 tb.innerHTML = rows
                     .map(
                         (r) => `
-              <div id="sol-row-${r.id}" style="border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin-bottom:10px;background:var(--surface);transition:box-shadow .15s;" class="anim-row">
+              <div id="sol-row-${escHtml(String(r.id))}" style="border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin-bottom:10px;background:var(--surface);transition:box-shadow .15s;" class="anim-row">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
                   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                    ${isAdm ? `<input type="checkbox" class="sol-chk" data-id="${r.id}" style="cursor:pointer;width:15px;height:15px;accent-color:var(--accent);flex-shrink:0;"/>` : ""}
-                    ${isAdm ? `<span style="font-size:11px;font-weight:600;color:var(--muted);background:var(--surface2);padding:2px 8px;border-radius:4px;">👤 ${r.empleado_email.split("@")[0]}</span>` : ""}
-                    <span style="font-size:11px;font-weight:700;color:var(--accent);background:var(--accent-light);padding:2px 8px;border-radius:4px;">Año ${r.anio || String(r.fecha || "").slice(-4)}</span>
-                    <span style="font-weight:600;font-size:13px;">${r.mes}</span>
-                    <span style="font-family:var(--mono);font-size:12px;color:var(--muted);">${r.fecha} · ${r.dia}</span>
-                    <span style="${tipoBg(r.tipo)}padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;">${r.tipo}</span>
-                    <span style="font-family:var(--mono);font-size:13px;font-weight:700;color:var(--accent);">${r.horas}h ${r.hora_inicio ? `· ${rangoHora24(r.hora_inicio, r.hora_fin)}` : ""}</span>
+                    ${isAdm ? `<input type="checkbox" class="sol-chk" data-id="${escHtml(String(r.id))}" style="cursor:pointer;width:15px;height:15px;accent-color:var(--accent);flex-shrink:0;"/>` : ""}
+                    ${isAdm ? `<span style="font-size:11px;font-weight:600;color:var(--muted);background:var(--surface2);padding:2px 8px;border-radius:4px;">👤 ${escHtml(String(r.empleado_email || "").split("@")[0])}</span>` : ""}
+                    <span style="font-size:11px;font-weight:700;color:var(--accent);background:var(--accent-light);padding:2px 8px;border-radius:4px;">Año ${escHtml(String(r.anio || String(r.fecha || "").slice(-4)))}</span>
+                    <span style="font-weight:600;font-size:13px;">${escHtml(String(r.mes || ""))}</span>
+                    <span style="font-family:var(--mono);font-size:12px;color:var(--muted);">${escHtml(String(r.fecha || ""))} · ${escHtml(String(r.dia || ""))}</span>
+                    <span style="${tipoBg(r.tipo)}padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;">${escHtml(String(r.tipo || ""))}</span>
+                    <span style="font-family:var(--mono);font-size:13px;font-weight:700;color:var(--accent);">${escHtml(String(Number(r.horas) || 0))}h ${r.hora_inicio ? `· ${escHtml(rangoHora24(r.hora_inicio, r.hora_fin))}` : ""}</span>
                   </div>
-                  <div id="sol-estado-${r.id}">${estadoBadge(r.estado)}</div>
+                  <div id="sol-estado-${escHtml(String(r.id))}">${estadoBadge(r.estado)}</div>
                 </div>
                 <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:${isAdm ? "10px" : "0"};">
-                  ${r.descripcion ? `<span>📍 <strong style="color:var(--text);">${r.descripcion}</strong></span>` : ""}
+                  ${r.descripcion ? `<span>📍 <strong style="color:var(--text);">${escHtml(r.descripcion)}</strong></span>` : ""}
                   ${bonoIdSolicitud(r) ? `<span>🎁 Bono: <strong style="color:var(--green);">${escHtml(BONOS.find((b) => b.id == bonoIdSolicitud(r))?.name || `Bono ${bonoIdSolicitud(r)}`)}</strong></span>` : ""}
                   ${r.gastos ? `<span>💸 Gastos: <strong style="color:var(--text);">${fmt2(r.gastos)}</strong></span>` : ""}
                   ${r.adelanto ? `<span>⬆ Adelanto: <strong style="color:var(--text);">${fmt2(r.adelanto)}</strong></span>` : ""}
@@ -8011,9 +8014,9 @@
                 ${
                     isAdm
                         ? `<div style="display:flex;gap:6px;margin-top:8px;border-top:1px solid var(--border);padding-top:8px;">
-                  <button onclick="accionSolicitud('${r.id}','aprobar')" style="flex:1;background:var(--green-bg);color:var(--green);border:1px solid rgba(34,197,94,.25);border-radius:6px;padding:5px 10px;cursor:pointer;font-size:12px;font-weight:700;font-family:var(--sans);transition:background .12s;" onmouseover="this.style.background='rgba(34,197,94,.18)'" onmouseout="this.style.background='var(--green-bg)'">✓ Aprobar</button>
-                  <button onclick="accionSolicitud('${r.id}','rechazar')" style="flex:1;background:var(--amber-bg);color:var(--amber);border:1px solid rgba(251,191,36,.25);border-radius:6px;padding:5px 10px;cursor:pointer;font-size:12px;font-weight:700;font-family:var(--sans);transition:background .12s;" onmouseover="this.style.background='rgba(251,191,36,.18)'" onmouseout="this.style.background='var(--amber-bg)'">✗ Rechazar</button>
-                  <button onclick="accionSolicitud('${r.id}','borrar')" style="background:var(--red-bg);color:var(--red);border:1px solid rgba(248,113,113,.25);border-radius:6px;padding:5px 10px;cursor:pointer;font-size:12px;font-weight:700;font-family:var(--sans);transition:background .12s;" onmouseover="this.style.background='rgba(248,113,113,.18)'" onmouseout="this.style.background='var(--red-bg)'">🗑</button>
+                  <button onclick="accionSolicitud('${escHtml(String(r.id))}','aprobar')" style="flex:1;background:var(--green-bg);color:var(--green);border:1px solid rgba(34,197,94,.25);border-radius:6px;padding:5px 10px;cursor:pointer;font-size:12px;font-weight:700;font-family:var(--sans);transition:background .12s;" onmouseover="this.style.background='rgba(34,197,94,.18)'" onmouseout="this.style.background='var(--green-bg)'">✓ Aprobar</button>
+                  <button onclick="accionSolicitud('${escHtml(String(r.id))}','rechazar')" style="flex:1;background:var(--amber-bg);color:var(--amber);border:1px solid rgba(251,191,36,.25);border-radius:6px;padding:5px 10px;cursor:pointer;font-size:12px;font-weight:700;font-family:var(--sans);transition:background .12s;" onmouseover="this.style.background='rgba(251,191,36,.18)'" onmouseout="this.style.background='var(--amber-bg)'">✗ Rechazar</button>
+                  <button onclick="accionSolicitud('${escHtml(String(r.id))}','borrar')" style="background:var(--red-bg);color:var(--red);border:1px solid rgba(248,113,113,.25);border-radius:6px;padding:5px 10px;cursor:pointer;font-size:12px;font-weight:700;font-family:var(--sans);transition:background .12s;" onmouseover="this.style.background='rgba(248,113,113,.18)'" onmouseout="this.style.background='var(--red-bg)'">🗑</button>
                 </div>`
                         : ""
                 }
@@ -8090,25 +8093,8 @@
                 if (solicitudesBatchRunning && !batch) return false;
                 try {
                     if (accion === "aprobar") {
-                        const { data: solicitud, error: loadError } = await sb
-                            .from("bw_solicitudes")
-                            .select("*")
-                            .eq("id", id)
-                            .maybeSingle();
-                        if (loadError || !solicitud) {
-                            throw loadError || new Error("No se encontro la solicitud.");
-                        }
-
-                        const applied = await aplicarSolicitud(solicitud);
+                        const applied = await aplicarSolicitud(id);
                         if (!applied) return false;
-                        try {
-                            await deleteSolicitudFromCloud(id);
-                        } catch (error) {
-                            if (!batch) {
-                                showAlertCH("wn", "Se guardaron los datos, pero la solicitud sigue pendiente porque no se pudo cerrar. Podes reintentar sin duplicar el dia.");
-                            }
-                            return false;
-                        }
                     } else if (accion === "rechazar" || accion === "borrar") {
                         await deleteSolicitudFromCloud(id);
                     } else {
@@ -8138,80 +8124,21 @@
                     return false;
                 }
             }
-            async function aplicarSolicitud(s) {
-                const mes = s.mes;
-                const year = Number(s.anio) || FIRST_WORK_YEAR;
-                const owner = dataEmail(s.empleado_email);
-                const { state, error } = await fetchMesForEmail(owner, mes, year);
-                if (error || !state) {
-                    showAlertCH(
-                        "er",
-                        "No se pudo cargar el registro del empleado.",
-                    );
-                    return false;
-                }
-                const m = state;
-                m.dias = Array.isArray(m.dias) ? m.dias : [];
-                const bonoSolicitud = leerBonoSolicitud(s);
-                const bonoDomingo =
-                    !bonoSolicitud.explicito && s.dia === "DOM"
-                        ? getBonoDomingo()
-                        : null;
-
-                const idx = m.dias.findIndex((d) => d.fecha === s.fecha);
-                const anterior = idx >= 0 ? m.dias[idx] : {};
-                const solicitudTieneHoras = Number(s.horas) > 0 || (s.hora_inicio && s.hora_fin);
-                const solicitudTieneGastos = Number(s.gastos) > 0;
-                const solicitudTieneAdelanto = Number(s.adelanto) > 0;
-                const nuevoDia = {
-                    ...anterior,
-                    fecha: s.fecha,
-                    dia: s.dia,
-                    tipo: solicitudTieneHoras ? s.tipo : anterior.tipo || s.tipo || "",
-                    horaInicio: solicitudTieneHoras ? fmtHora24(s.hora_inicio) || "" : anterior.horaInicio || "",
-                    horaFin: solicitudTieneHoras ? fmtHora24(s.hora_fin) || "" : anterior.horaFin || "",
-                    horas: solicitudTieneHoras ? Number(s.horas) || 0 : anterior.horas || "",
-                    desc: s.descripcion?.trim() || anterior.desc || "",
-                    gastos: solicitudTieneGastos ? Number(s.gastos) : anterior.gastos || 0,
-                    detGastos: bonoSolicitud.detalle || anterior.detGastos || "",
-                    adelanto: solicitudTieneAdelanto ? Number(s.adelanto) : anterior.adelanto || 0,
-                    bono: bonoSolicitud.explicito
-                        ? bonoSolicitud.bonoId || ""
-                        : bonoDomingo?.id || anterior.bono || "",
-                };
-
-                if (idx >= 0) m.dias[idx] = nuevoDia;
-                else {
-                    m.dias.push(nuevoDia);
-                    m.dias.sort((a, b) => a.fecha.localeCompare(b.fecha));
-                }
-
-                let hOf = 0,
-                    hEv = 0,
-                    gas = 0,
-                    adel = 0;
-                m.dias.forEach((d) => {
-                    const h = Number(d.horas) || 0;
-                    if (d.tipo === "Oficina") hOf += h;
-                    else if (d.tipo === "Evento") hEv += h;
-                    gas += Number(d.gastos) || 0;
-                    adel += Number(d.adelanto) || 0;
+            async function aplicarSolicitud(id) {
+                const { data: row, error } = await sb.rpc("bw_approve_solicitud", {
+                    p_solicitud_id: id,
                 });
-                m.hrsOficina = hOf;
-                m.hrsEvento = hEv;
-                m.gastos = gas;
-                m.adelantos = adel;
-
-                const ok = await saveMesForEmail(owner, mes, m, year);
-                if (!ok) {
+                if (error || !row) {
+                    console.error("No se pudo aprobar la solicitud", id, error);
                     setCloud(false);
-                    showAlertCH(
-                        "er",
-                        "No se pudo guardar el detalle mensual. La solicitud sigue pendiente.",
-                    );
+                    showAlertCH("er", "No se pudo aprobar la solicitud. No se aplicaron cambios y sigue pendiente.");
                     return false;
                 }
 
+                const mes = row.mes;
+                const year = Number(row.anio) || FIRST_WORK_YEAR;
+                const owner = dataEmail(row.email);
+                const m = stateFromRow(row);
                 if (year === getActiveYear() && owner === currentDataEmail()) {
                     MD[mes] = m;
                     calcR();
@@ -8227,11 +8154,9 @@
                     onMC(true);
                     calcD();
                 }
-
-                setCloud(ok);
+                setCloud(true);
                 return true;
             }
-
             function hideLoading(after = () => {}) {
                 const loading = document.getElementById("loading-screen");
                 if (!loading || loading.style.display === "none") {

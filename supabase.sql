@@ -197,6 +197,172 @@ where estado is null
 alter table bw_sueldos add constraint bw_sueldos_estado_check check (estado in ('parcial','completo','falta_pagar'));
 
 -- Historial de cambios y copias diarias (la copia JSON también se puede descargar desde Configuración).
+-- Aprobación atómica: actualiza el mes y consume la solicitud en una sola transacción.
+create or replace function bw_approve_solicitud(p_solicitud_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_solicitud public.bw_solicitudes%rowtype;
+  v_mes public.bw_meses%rowtype;
+  v_guardado public.bw_meses%rowtype;
+  v_dias jsonb;
+  v_nuevo_dia jsonb;
+  v_anterior jsonb;
+  v_item record;
+  v_encontrado boolean := false;
+  v_tiene_horas boolean;
+  v_bono_explicito boolean := false;
+  v_bono_id text := '';
+  v_detalle text;
+  v_bono_domingo text := '';
+  v_horas_oficina numeric := 0;
+  v_horas_evento numeric := 0;
+  v_gastos numeric := 0;
+  v_adelantos numeric := 0;
+  v_tarifa_oficina numeric := 7000;
+  v_tarifa_evento numeric := 7000;
+begin
+  if not exists (
+    select 1 from public.bw_roles
+    where lower(email) = lower(auth.email()) and rol = 'admin'
+  ) then
+    raise exception 'Solo un administrador puede aprobar solicitudes.' using errcode = '42501';
+  end if;
+
+  select * into v_solicitud
+  from public.bw_solicitudes
+  where id = p_solicitud_id and estado = 'pendiente'
+  for update;
+  if not found then
+    raise exception 'La solicitud no existe o ya fue procesada.' using errcode = 'P0002';
+  end if;
+
+  -- Serializa aprobaciones concurrentes del mismo empleado y mes, incluso si la fila aún no existe.
+  perform pg_advisory_xact_lock(hashtextextended(
+    concat_ws(':', lower(v_solicitud.empleado_email), v_solicitud.anio, v_solicitud.mes), 0
+  ));
+
+  select * into v_mes
+  from public.bw_meses
+  where lower(email) = lower(v_solicitud.empleado_email)
+    and anio = v_solicitud.anio and mes = v_solicitud.mes
+  for update;
+  if found then
+    v_dias := case when jsonb_typeof(v_mes.dias) = 'array' then v_mes.dias else '[]'::jsonb end;
+    v_tarifa_oficina := coalesce(v_mes.tarifa_oficina, 7000);
+    v_tarifa_evento := coalesce(v_mes.tarifa_evento, 7000);
+  else
+    v_dias := '[]'::jsonb;
+    select coalesce(max(value), 7000) into v_tarifa_oficina
+    from public.bw_config where key = 'tarifa_oficina';
+    select coalesce(max(value), 7000) into v_tarifa_evento
+    from public.bw_config where key = 'tarifa_evento';
+  end if;
+
+  v_tiene_horas := coalesce(v_solicitud.horas, 0) > 0
+    or (coalesce(v_solicitud.hora_inicio, '') <> '' and coalesce(v_solicitud.hora_fin, '') <> '');
+  v_detalle := btrim(regexp_replace(coalesce(v_solicitud.det_gastos, ''),
+    '\[\[BRADEM_BONO:[0-9]+\]\]', '', 'g'));
+  if regexp_match(coalesce(v_solicitud.det_gastos, ''), '\[\[BRADEM_BONO:([0-9]+)\]\]') is not null then
+    v_bono_explicito := true;
+    v_bono_id := nullif((regexp_match(coalesce(v_solicitud.det_gastos, ''),
+      '\[\[BRADEM_BONO:([0-9]+)\]\]'))[1], '0');
+  elsif v_solicitud.dia = 'DOM' then
+    select b.id::text into v_bono_domingo
+    from public.bw_bonos b
+    where translate(lower(coalesce(b.name, '') || ' ' || coalesce(b.descripcion, '')),
+      'áéíóúüñ', 'aeiouun') like '%domingo%'
+    order by b.id limit 1;
+  end if;
+
+  v_dias := '[]'::jsonb;
+  for v_item in select value from jsonb_array_elements(
+    case when jsonb_typeof(v_mes.dias) = 'array' then v_mes.dias else '[]'::jsonb end
+  ) as items(value)
+  loop
+    if not v_encontrado and v_item.value->>'fecha' = v_solicitud.fecha then
+      v_anterior := v_item.value;
+      v_nuevo_dia := v_anterior || jsonb_build_object(
+        'fecha', v_solicitud.fecha,
+        'dia', v_solicitud.dia,
+        'tipo', case when v_tiene_horas then v_solicitud.tipo else coalesce(nullif(v_anterior->>'tipo', ''), v_solicitud.tipo, '') end,
+        'horaInicio', case when v_tiene_horas then coalesce(v_solicitud.hora_inicio, '') else coalesce(v_anterior->>'horaInicio', '') end,
+        'horaFin', case when v_tiene_horas then coalesce(v_solicitud.hora_fin, '') else coalesce(v_anterior->>'horaFin', '') end,
+        'horas', case when v_tiene_horas then coalesce(v_solicitud.horas, 0)::text else coalesce(nullif(v_anterior->>'horas', '0'), v_anterior->>'horas', '') end,
+        'desc', coalesce(nullif(btrim(coalesce(v_solicitud.descripcion, '')), ''), v_anterior->>'desc', ''),
+        'gastos', case when coalesce(v_solicitud.gastos, 0) > 0 then v_solicitud.gastos::text else coalesce(v_anterior->>'gastos', '0') end,
+        'detGastos', coalesce(nullif(v_detalle, ''), v_anterior->>'detGastos', ''),
+        'adelanto', case when coalesce(v_solicitud.adelanto, 0) > 0 then v_solicitud.adelanto::text else coalesce(v_anterior->>'adelanto', '0') end,
+        'bono', case when v_bono_explicito then coalesce(v_bono_id, '')
+          else coalesce(nullif(v_bono_domingo, ''), v_anterior->>'bono', '') end
+      );
+      v_encontrado := true;
+      v_dias := v_dias || jsonb_build_array(v_nuevo_dia);
+    else
+      v_dias := v_dias || jsonb_build_array(v_item.value);
+    end if;
+  end loop;
+
+  if not v_encontrado then
+    v_nuevo_dia := jsonb_build_object(
+      'fecha', v_solicitud.fecha,
+      'dia', v_solicitud.dia,
+      'tipo', v_solicitud.tipo,
+      'horaInicio', case when v_tiene_horas then coalesce(v_solicitud.hora_inicio, '') else '' end,
+      'horaFin', case when v_tiene_horas then coalesce(v_solicitud.hora_fin, '') else '' end,
+      'horas', case when v_tiene_horas then coalesce(v_solicitud.horas, 0)::text else '' end,
+      'desc', btrim(coalesce(v_solicitud.descripcion, '')),
+      'gastos', coalesce(v_solicitud.gastos, 0)::text,
+      'detGastos', v_detalle,
+      'adelanto', coalesce(v_solicitud.adelanto, 0)::text,
+      'bono', case when v_bono_explicito then coalesce(v_bono_id, '') else v_bono_domingo end
+    );
+    v_dias := v_dias || jsonb_build_array(v_nuevo_dia);
+  end if;
+
+  select coalesce(jsonb_agg(day order by day->>'fecha'), '[]'::jsonb) into v_dias
+  from jsonb_array_elements(v_dias) as days(day);
+
+  select
+    coalesce(sum(case when day->>'tipo' = 'Oficina' then
+      case when coalesce(day->>'horas', '') ~ '^-?[0-9]+(\.[0-9]+)?$' then (day->>'horas')::numeric else 0 end
+      else 0 end), 0),
+    coalesce(sum(case when day->>'tipo' = 'Evento' then
+      case when coalesce(day->>'horas', '') ~ '^-?[0-9]+(\.[0-9]+)?$' then (day->>'horas')::numeric else 0 end
+      else 0 end), 0),
+    coalesce(sum(case when coalesce(day->>'gastos', '') ~ '^-?[0-9]+(\.[0-9]+)?$' then (day->>'gastos')::numeric else 0 end), 0),
+    coalesce(sum(case when coalesce(day->>'adelanto', '') ~ '^-?[0-9]+(\.[0-9]+)?$' then (day->>'adelanto')::numeric else 0 end), 0)
+  into v_horas_oficina, v_horas_evento, v_gastos, v_adelantos
+  from jsonb_array_elements(v_dias) as days(day);
+
+  insert into public.bw_meses
+    (email, anio, mes, hrs_oficina, hrs_evento, gastos, adelantos, dias, tarifa_oficina, tarifa_evento)
+  values
+    (v_solicitud.empleado_email, v_solicitud.anio, v_solicitud.mes,
+     v_horas_oficina, v_horas_evento, v_gastos, v_adelantos, v_dias,
+     v_tarifa_oficina, v_tarifa_evento)
+  on conflict (email, anio, mes) do update set
+    hrs_oficina = excluded.hrs_oficina,
+    hrs_evento = excluded.hrs_evento,
+    gastos = excluded.gastos,
+    adelantos = excluded.adelantos,
+    dias = excluded.dias
+  returning * into v_guardado;
+
+  delete from public.bw_solicitudes where id = v_solicitud.id and estado = 'pendiente';
+  if not found then
+    raise exception 'No se pudo cerrar la solicitud; la aprobación fue revertida.';
+  end if;
+  return to_jsonb(v_guardado);
+end;
+$$;
+
+revoke all on function bw_approve_solicitud(uuid) from public, anon;
+grant execute on function bw_approve_solicitud(uuid) to authenticated;
+
 create or replace function bw_log_row_change()
 returns trigger
 language plpgsql
@@ -319,9 +485,19 @@ create policy "admin manage bw_config"
   using (exists (select 1 from bw_roles where email = auth.email() and rol = 'admin'))
   with check (exists (select 1 from bw_roles where email = auth.email() and rol = 'admin'));
 
-drop policy if exists "authenticated can select bw_meses" on bw_meses;
-drop policy if exists "admin manage bw_meses" on bw_meses;
-drop policy if exists "select own or admin bw_meses" on bw_meses;
+-- Elimina políticas previas desconocidas para que no quede ningún permiso de escritura permisivo.
+do $$
+declare
+  existing_policy record;
+begin
+  for existing_policy in
+    select policyname from pg_policies
+    where schemaname = 'public' and tablename = 'bw_meses'
+  loop
+    execute format('drop policy if exists %I on public.bw_meses', existing_policy.policyname);
+  end loop;
+end $$;
+
 create policy "select own or admin bw_meses"
   on bw_meses for select to authenticated
   using (
@@ -333,26 +509,23 @@ drop policy if exists "owner insert bw_meses" on bw_meses;
 create policy "owner insert bw_meses"
   on bw_meses for insert to authenticated
   with check (
-    email = auth.email()
-    or exists (select 1 from bw_roles where email = auth.email() and rol = 'admin')
+    exists (select 1 from bw_roles where email = auth.email() and rol = 'admin')
   );
 
 drop policy if exists "owner update bw_meses" on bw_meses;
 create policy "owner update bw_meses"
   on bw_meses for update to authenticated
   using (
-    email = auth.email()
-    or exists (select 1 from bw_roles where email = auth.email() and rol = 'admin')
+    exists (select 1 from bw_roles where email = auth.email() and rol = 'admin')
   )
   with check (
-    email = auth.email()
-    or exists (select 1 from bw_roles where email = auth.email() and rol = 'admin')
+    exists (select 1 from bw_roles where email = auth.email() and rol = 'admin')
   );
 
 drop policy if exists "empleado insert" on bw_solicitudes;
 create policy "empleado insert"
   on bw_solicitudes for insert to authenticated
-  with check (empleado_email = auth.email());
+  with check (empleado_email = auth.email() and estado = 'pendiente');
 
 drop policy if exists "select solicitudes" on bw_solicitudes;
 create policy "select solicitudes"
