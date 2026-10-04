@@ -7835,13 +7835,25 @@
                 const adelanto =
                     parseFloat(document.getElementById("chadelanto").value) ||
                     0;
-                if ([horas, gastos, adelanto].some((value) => !Number.isFinite(value) || value < 0)) {
-                    showAlertCH("er", "Las horas, los gastos y los adelantos deben ser valores iguales o mayores que cero.");
+                const mi = MESES.indexOf(mes);
+                const year = getActiveYear();
+                const ultimoDia = mi >= 0 ? new Date(year, mi + 1, 0).getDate() : 0;
+                const detalleSolicitud = guardarBonoEnDetalle(
+                    detGastos,
+                    document.getElementById("chbono")?.value || "",
+                );
+                if (
+                    [horas, gastos, adelanto].some((value) => !Number.isFinite(value) || value < 0) ||
+                    horas > 24 || gastos > 1_000_000_000 || adelanto > 1_000_000_000 ||
+                    desc.length > 1000 || detalleSolicitud.length > 1000
+                ) {
+                    showAlertCH("er", "Revisá la solicitud: horas (máximo 24), importes, descripción o detalle fuera de los límites permitidos.");
                     return;
                 }
-                const bonoValue =
-                    document.getElementById("chbono")?.value || "";
-                const bonoId = bonoValue ? Number(bonoValue) : null;
+                if (mi < 0 || year < FIRST_WORK_YEAR || year > 2100 || diaNum < 1 || diaNum > ultimoDia) {
+                    showAlertCH("er", "La fecha seleccionada no es válida para ese mes y año.");
+                    return;
+                }
 
                 const tieneHoras = horas > 0 || (horaInicio && horaFin);
                 const tieneGastos = gastos > 0 || adelanto > 0;
@@ -7853,9 +7865,8 @@
                     return;
                 }
 
-                const mi = MESES.indexOf(mes);
-                const fecha = `${String(diaNum).padStart(2, "0")}/${String(mi + 1).padStart(2, "0")}/${getActiveYear()}`;
-                const jsDate = new Date(getActiveYear(), mi, diaNum);
+                const fecha = `${String(diaNum).padStart(2, "0")}/${String(mi + 1).padStart(2, "0")}/${year}`;
+                const jsDate = new Date(year, mi, diaNum);
                 const dia = DIAS_ES[jsDate.getDay()];
 
                 const btn = document.getElementById("chbtn");
@@ -7864,7 +7875,7 @@
 
                 const { error } = await sb.from("bw_solicitudes").insert({
                     empleado_email: cu.email,
-                    anio: getActiveYear(),
+                    anio: year,
                     mes,
                     fecha,
                     dia,
@@ -7874,7 +7885,7 @@
                     horas: tieneHoras ? horas : 0,
                     descripcion: desc,
                     gastos,
-                    det_gastos: guardarBonoEnDetalle(detGastos, bonoId),
+                    det_gastos: detalleSolicitud,
                     adelanto,
                     estado: "pendiente",
                 });

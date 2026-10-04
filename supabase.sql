@@ -145,16 +145,81 @@ alter table bw_solicitudes
   alter column estado set default 'pendiente',
   alter column estado set not null;
 
+-- Valida fecha DD/MM/YYYY y que coincidan el mes, año y día de semana enviados.
+create or replace function public.bw_solicitud_fecha_valida(
+  p_fecha text,
+  p_dia text,
+  p_mes text,
+  p_anio integer
+)
+returns boolean
+language plpgsql
+immutable
+set search_path = pg_catalog
+as $$
+declare
+  v_fecha date;
+  v_mes integer;
+  v_dia text;
+begin
+  if p_anio is null or p_anio < 2025 or p_anio > 2100 then return false; end if;
+  if coalesce(p_fecha, '') !~ '^[0-9]{2}/[0-9]{2}/[0-9]{4}$' then return false; end if;
+
+  v_mes := case p_mes
+    when 'Enero' then 1 when 'Febrero' then 2 when 'Marzo' then 3
+    when 'Abril' then 4 when 'Mayo' then 5 when 'Junio' then 6
+    when 'Julio' then 7 when 'Agosto' then 8 when 'Septiembre' then 9
+    when 'Octubre' then 10 when 'Noviembre' then 11 when 'Diciembre' then 12
+    else null
+  end;
+  if v_mes is null then return false; end if;
+
+  v_fecha := make_date(
+    substring(p_fecha from 7 for 4)::integer,
+    substring(p_fecha from 4 for 2)::integer,
+    substring(p_fecha from 1 for 2)::integer
+  );
+  v_dia := case extract(dow from v_fecha)::integer
+    when 0 then 'DOM' when 1 then 'LUN' when 2 then 'MAR' when 3 then 'MIÉ'
+    when 4 then 'JUE' when 5 then 'VIE' when 6 then 'SÁB'
+  end;
+
+  return extract(year from v_fecha)::integer = p_anio
+    and extract(month from v_fecha)::integer = v_mes
+    and coalesce(p_dia, '') = v_dia;
+exception when others then
+  return false;
+end;
+$$;
+
 alter table bw_solicitudes drop constraint if exists bw_solicitudes_horas_nonnegative;
 alter table bw_solicitudes add constraint bw_solicitudes_horas_nonnegative check (horas >= 0) not valid;
 alter table bw_solicitudes drop constraint if exists bw_solicitudes_gastos_nonnegative;
 alter table bw_solicitudes add constraint bw_solicitudes_gastos_nonnegative check (gastos >= 0) not valid;
 alter table bw_solicitudes drop constraint if exists bw_solicitudes_adelanto_nonnegative;
 alter table bw_solicitudes add constraint bw_solicitudes_adelanto_nonnegative check (adelanto >= 0) not valid;
+alter table bw_solicitudes drop constraint if exists bw_solicitudes_horas_max_24;
+alter table bw_solicitudes add constraint bw_solicitudes_horas_max_24 check (horas <= 24) not valid;
+alter table bw_solicitudes drop constraint if exists bw_solicitudes_gastos_max;
+alter table bw_solicitudes add constraint bw_solicitudes_gastos_max check (gastos <= 1000000000) not valid;
+alter table bw_solicitudes drop constraint if exists bw_solicitudes_adelanto_max;
+alter table bw_solicitudes add constraint bw_solicitudes_adelanto_max check (adelanto <= 1000000000) not valid;
 alter table bw_solicitudes drop constraint if exists bw_solicitudes_tipo_valid;
 alter table bw_solicitudes add constraint bw_solicitudes_tipo_valid check (tipo in ('Oficina', 'Evento')) not valid;
 alter table bw_solicitudes drop constraint if exists bw_solicitudes_estado_valid;
 alter table bw_solicitudes add constraint bw_solicitudes_estado_valid check (estado in ('pendiente', 'aprobada', 'rechazada')) not valid;
+alter table bw_solicitudes drop constraint if exists bw_solicitudes_periodo_fecha_valid;
+alter table bw_solicitudes add constraint bw_solicitudes_periodo_fecha_valid
+  check (public.bw_solicitud_fecha_valida(fecha, dia, mes, anio)) not valid;
+alter table bw_solicitudes drop constraint if exists bw_solicitudes_text_lengths_valid;
+alter table bw_solicitudes add constraint bw_solicitudes_text_lengths_valid
+  check (char_length(coalesce(descripcion, '')) <= 1000 and char_length(coalesce(det_gastos, '')) <= 1000) not valid;
+alter table bw_solicitudes drop constraint if exists bw_solicitudes_times_valid;
+alter table bw_solicitudes add constraint bw_solicitudes_times_valid
+  check (
+    (hora_inicio = '' or hora_inicio ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$')
+    and (hora_fin = '' or hora_fin ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$')
+  ) not valid;
 
 alter table bw_sueldos add column if not exists metodo text default 'transferencia';
 alter table bw_sueldos add column if not exists estado text default 'parcial';
@@ -238,6 +303,21 @@ begin
   for update;
   if not found then
     raise exception 'La solicitud no existe o ya fue procesada.' using errcode = 'P0002';
+  end if;
+
+  -- Revalida al aprobar para proteger también registros antiguos insertados antes de estas reglas.
+  if not public.bw_solicitud_fecha_valida(
+       v_solicitud.fecha, v_solicitud.dia, v_solicitud.mes, v_solicitud.anio
+     )
+     or v_solicitud.tipo not in ('Oficina', 'Evento')
+     or coalesce(v_solicitud.horas, -1) not between 0 and 24
+     or coalesce(v_solicitud.gastos, -1) not between 0 and 1000000000
+     or coalesce(v_solicitud.adelanto, -1) not between 0 and 1000000000
+     or char_length(coalesce(v_solicitud.descripcion, '')) > 1000
+     or char_length(coalesce(v_solicitud.det_gastos, '')) > 1000
+     or (coalesce(v_solicitud.hora_inicio, '') <> '' and v_solicitud.hora_inicio !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$')
+     or (coalesce(v_solicitud.hora_fin, '') <> '' and v_solicitud.hora_fin !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$') then
+    raise exception 'La solicitud tiene fecha o valores inválidos; no puede aprobarse.' using errcode = '22023';
   end if;
 
   -- Serializa aprobaciones concurrentes del mismo empleado y mes, incluso si la fila aún no existe.
