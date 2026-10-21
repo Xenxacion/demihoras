@@ -825,6 +825,17 @@
                 align-items: center;
                 position: relative;
             }
+            .sr-only {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                padding: 0;
+                margin: -1px;
+                overflow: hidden;
+                clip: rect(0, 0, 0, 0);
+                white-space: nowrap;
+                border: 0;
+            }
             .filters::before {
                 content: "";
                 position: absolute;
@@ -2008,7 +2019,7 @@
                     ⚠️ Esta cuenta no tiene acceso de administrador.
                 </div>
                 <div class="lfield lfield-a">
-                    <label>Email</label
+                    <label for="liu">Email</label
                     ><input
                         type="email"
                         id="liu"
@@ -2017,7 +2028,7 @@
                     />
                 </div>
                 <div class="lfield lfield-b">
-                    <label>Contraseña</label
+                    <label for="lip">Contraseña</label
                     ><input
                         type="password"
                         id="lip"
@@ -2086,6 +2097,7 @@
                 </div>
 
                 <div class="filters">
+                    <label class="sr-only" for="fmes">Filtrar por mes</label>
                     <select
                         class="fsel"
                         id="fmes"
@@ -2105,6 +2117,7 @@
                         <option>Noviembre</option>
                         <option>Diciembre</option>
                     </select>
+                    <label class="sr-only" for="femp">Filtrar por empleado</label>
                     <select
                         class="fsel"
                         id="femp"
@@ -2504,11 +2517,11 @@
                     tipo: s.tipo,
                     horaInicio: fmtHora24(s.hora_inicio) || "",
                     horaFin: fmtHora24(s.hora_fin) || "",
-                    horas: parseFloat(s.horas) || 0,
+                    horas: Number.parseFloat(s.horas) || 0,
                     desc: s.descripcion || "",
-                    gastos: parseFloat(s.gastos) || 0,
+                    gastos: Number.parseFloat(s.gastos) || 0,
                     detGastos: bonoSolicitud.detalle,
-                    adelanto: parseFloat(s.adelanto) || 0,
+                    adelanto: Number.parseFloat(s.adelanto) || 0,
                     bono: bonoSolicitud.bonoId || "",
                 };
                 if (existing >= 0) diasActuales[existing] = newDay;
@@ -2519,11 +2532,11 @@
                     nG = 0,
                     nA = 0;
                 diasActuales.forEach((d) => {
-                    const h = parseFloat(d.horas) || 0;
+                    const h = Number.parseFloat(d.horas) || 0;
                     if (d.tipo === "Oficina") nO += h;
                     else if (d.tipo === "Evento") nE += h;
-                    nG += parseFloat(d.gastos) || 0;
-                    nA += parseFloat(d.adelanto) || 0;
+                    nG += Number.parseFloat(d.gastos) || 0;
+                    nA += Number.parseFloat(d.adelanto) || 0;
                 });
                 // 4. Save bw_meses for the solicitud employee
                 const ok = await saveMesForEmpleado(s.empleado_email, s.mes, {

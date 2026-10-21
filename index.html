@@ -12,7 +12,11 @@
         />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-        <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+            <script
+                src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"
+                integrity="sha384-UagCvVPT5XXA0Hx+nJYUAGBFseHT9zBgpJMSebsAxl9lciTwbT+39j5VfRjdP5Tp"
+                crossorigin="anonymous"
+            ></script>
         <script src="./calendar.js"></script>
         <style>
             @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap");
@@ -818,12 +822,17 @@
             }
 
             .tab {
+                appearance: none;
+                background: transparent;
+                border: 0;
                 padding: 14px 18px;
                 font-size: 13px;
                 font-weight: 500;
                 color: var(--muted);
                 cursor: pointer;
                 border-bottom: 2px solid transparent;
+                font-family: inherit;
+                text-align: left;
                 white-space: nowrap;
                 transition: all 0.15s;
                 margin-bottom: -1px;
@@ -3172,7 +3181,7 @@
                 <div id="lerr" class="lerr">Email o contraseña incorrectos</div>
                 <div class="lfields">
                     <div class="lfield lfield-a">
-                        <label>Email</label
+                        <label for="liu">Email</label
                         ><input
                             type="email"
                             id="liu"
@@ -3181,7 +3190,7 @@
                         />
                     </div>
                     <div class="lfield lfield-b">
-                        <label>Contraseña</label
+                        <label for="lip">Contraseña</label
                         ><input
                             type="password"
                             id="lip"
@@ -3210,38 +3219,38 @@
                     <button class="tbtn" onclick="doLogout()">Salir</button>
                 </div>
             </div>
-            <div class="tabs" id="maintabs">
-                <div class="tab on" onclick="showTab('ra')" id="tab-btn-ra">
+            <nav class="tabs" id="maintabs" aria-label="Secciones principales">
+                <button type="button" class="tab on" onclick="showTab('ra')" id="tab-btn-ra" aria-controls="tab-ra" aria-current="page">
                     Resumen Anual
-                </div>
-                <div
+                </button>
+                <button type="button"
                     class="tab adm"
                     onclick="showTab('md')"
-                    id="tab-btn-md"
+                    id="tab-btn-md" aria-controls="tab-md"
                     style="display: none"
                 >
                     Detalle Mensual
-                </div>
-                <div class="tab" onclick="showTab('ch')" id="tab-btn-ch">
+                </button>
+                <button type="button" class="tab" onclick="showTab('ch')" id="tab-btn-ch" aria-controls="tab-ch">
                     📤 Cargar Horas
-                </div>
-                <div
+                </button>
+                <button type="button"
                     class="tab adm"
                     onclick="showTab('su')"
-                    id="tab-btn-su"
+                    id="tab-btn-su" aria-controls="tab-su"
                     style="display: none"
                 >
                     Sueldos
-                </div>
-                <div
+                </button>
+                <button type="button"
                     class="tab adm"
                     onclick="showTab('cfg')"
-                    id="tab-btn-cfg"
+                    id="tab-btn-cfg" aria-controls="tab-cfg"
                     style="display: none"
                 >
                     ⚙ Configuración
-                </div>
-            </div>
+                </button>
+            </nav>
             <div class="wrap">
                 <div id="abox"></div>
                 <div id="save-feedback" class="save-feedback" role="status" aria-live="polite"></div>
@@ -3301,7 +3310,7 @@
                             id="admin-user-box-ra"
                             style="display: none; min-width: 260px"
                         >
-                            <label>Usuario</label>
+                            <label for="admin-user-select-ra">Usuario</label>
                             <select
                                 id="admin-user-select-ra"
                                 onchange="selectAdminUserRA(this.value)"
@@ -3310,7 +3319,7 @@
                             </select>
                         </div>
                         <div class="tbox" style="max-width: 200px">
-                            <label>Mes seleccionado</label>
+                            <label for="smr">Mes seleccionado</label>
                             <select id="smr" onchange="calcR(); loadDashboardPendingCount()">
                                 <option>Enero</option>
                                 <option>Febrero</option>
@@ -3337,7 +3346,7 @@
                     </div>
                     <div class="trow" style="margin-bottom: 20px">
                         <div class="tbox adm" style="min-width: 220px">
-                            <label>Tarifa Oficina ($/hr)</label>
+                            <label for="tof-ra">Tarifa Oficina ($/hr)</label>
                             <input
                                 type="number"
                                 id="tof-ra"
@@ -3348,7 +3357,7 @@
                             />
                         </div>
                         <div class="tbox adm" style="min-width: 220px">
-                            <label>Tarifa Evento ($/hr)</label>
+                            <label for="tev-ra">Tarifa Evento ($/hr)</label>
                             <input
                                 type="number"
                                 id="tev-ra"
@@ -3368,7 +3377,7 @@
                             </button>
                         </div>
                         <div class="tbox adm" style="min-width: 180px">
-                            <label>% Extra sobre saldo</label>
+                            <label for="pextra">% Extra sobre saldo</label>
                             <input
                                 type="number"
                                 id="pextra"
@@ -3415,7 +3424,25 @@
                             overflow: hidden;
                         "
                     >
-                        <table class="atable" id="at"></table>
+                        <table class="atable" id="at">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Mes</th>
+                                    <th scope="col">Hrs Of.</th>
+                                    <th scope="col">Hrs Ev.</th>
+                                    <th scope="col">Total cobrar</th>
+                                    <th scope="col">Bonos</th>
+                                    <th scope="col">Gastos</th>
+                                    <th scope="col">Adelantos</th>
+                                    <th scope="col">Saldo</th>
+                                    <th scope="col">Sueldo final</th>
+                                    <th scope="col">Estado</th>
+                                    <th scope="col">Pagado</th>
+                                    <th scope="col">Pendiente</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
                     </div>
                 </div>
 
@@ -3426,7 +3453,7 @@
                             id="admin-user-box"
                             style="display: none; min-width: 260px"
                         >
-                            <label>Usuario</label>
+                            <label for="admin-user-select">Usuario</label>
                             <select
                                 id="admin-user-select"
                                 onchange="selectAdminUser(this.value)"
@@ -3435,7 +3462,7 @@
                             </select>
                         </div>
                         <div class="tbox">
-                            <label>Tarifa Oficina ($/hr)</label
+                            <label for="tof">Tarifa Oficina ($/hr)</label
                             ><input
                                 type="number"
                                 id="tof"
@@ -3446,7 +3473,7 @@
                             />
                         </div>
                         <div class="tbox">
-                            <label>Tarifa Evento ($/hr)</label
+                            <label for="tev">Tarifa Evento ($/hr)</label
                             ><input
                                 type="number"
                                 id="tev"
@@ -3466,7 +3493,7 @@
                             </button>
                         </div>
                         <div class="tbox">
-                            <label>Mes</label>
+                            <label for="smd">Mes</label>
                             <select
                                 id="smd"
                                 onchange="
@@ -3545,7 +3572,7 @@
                         <div class="debody">
                             <div class="degrid">
                                 <div class="def">
-                                    <label>Hrs Oficina</label
+                                    <label for="dho">Hrs Oficina</label
                                     ><input
                                         type="number"
                                         id="dho"
@@ -3556,7 +3583,7 @@
                                     />
                                 </div>
                                 <div class="def">
-                                    <label>Hrs Evento</label
+                                    <label for="dhe">Hrs Evento</label
                                     ><input
                                         type="number"
                                         id="dhe"
@@ -3567,7 +3594,7 @@
                                     />
                                 </div>
                                 <div class="def">
-                                    <label
+                                    <label for="dgs"
                                         >Gastos ($)
                                         <span
                                             id="dgs-hint"
@@ -3588,7 +3615,7 @@
                                     />
                                 </div>
                                 <div class="def">
-                                    <label
+                                    <label for="dad"
                                         >Adelantos ($)
                                         <span
                                             id="dad-hint"
@@ -3681,11 +3708,11 @@
                             <input type="hidden" id="md-su-id" />
                             <div class="degrid">
                                 <div class="def">
-                                    <label>Fecha de pago</label>
+                                    <label for="md-su-fecha">Fecha de pago</label>
                                     <input type="date" id="md-su-fecha" />
                                 </div>
                                 <div class="def">
-                                    <label>Monto pagado ($)</label>
+                                    <label for="md-su-monto">Monto pagado ($)</label>
                                     <input
                                         type="number"
                                         id="md-su-monto"
@@ -3696,7 +3723,7 @@
                                     />
                                 </div>
                                 <div class="def">
-                                    <label>Metodo</label>
+                                    <label for="md-su-metodo">Metodo</label>
                                     <select id="md-su-metodo">
                                         <option value="transferencia">Transferencia</option>
                                         <option value="efectivo">Efectivo</option>
@@ -3705,7 +3732,7 @@
                                     </select>
                                 </div>
                                 <div class="def">
-                                    <label>Estado calculado</label>
+                                    <label for="md-su-estado">Estado calculado</label>
                                     <select
                                         id="md-su-estado"
                                         disabled
@@ -3717,7 +3744,7 @@
                                     </select>
                                 </div>
                                 <div class="def">
-                                    <label>Nota</label>
+                                    <label for="md-su-nota">Nota</label>
                                     <input
                                         type="text"
                                         id="md-su-nota"
@@ -3826,7 +3853,7 @@
                                 "
                             >
                                 <div class="def">
-                                    <label>Mes</label>
+                                    <label for="chmes">Mes</label>
                                     <select
                                         id="chmes"
                                         style="
@@ -3857,7 +3884,7 @@
                                     </select>
                                 </div>
                                 <div class="def">
-                                    <label>Día del mes</label>
+                                    <label for="chdia">Día del mes</label>
                                     <select
                                         id="chdia"
                                         style="
@@ -3876,7 +3903,7 @@
                                     ></select>
                                 </div>
                                 <div class="def">
-                                    <label>Tipo de jornada</label>
+                                    <label for="chtipo">Tipo de jornada</label>
                                     <select
                                         id="chtipo"
                                         style="
@@ -3897,7 +3924,7 @@
                                     </select>
                                 </div>
                                 <div class="def">
-                                    <label>Bono del día</label>
+                                    <label for="chbono">Bono del día</label>
                                     <select
                                         id="chbono"
                                         onchange="onCargaHorasBonoChange()"
@@ -3928,7 +3955,7 @@
                                     </div>
                                 </div>
                                 <div class="def">
-                                    <label class="lbl-24h">Hora inicio</label>
+                                    <label for="chinicio" class="lbl-24h">Hora inicio</label>
                                     <input
                                         type="text"
                                         id="chinicio"
@@ -3952,7 +3979,7 @@
                                     />
                                 </div>
                                 <div class="def">
-                                    <label class="lbl-24h">Hora fin</label>
+                                    <label for="chfin" class="lbl-24h">Hora fin</label>
                                     <input
                                         type="text"
                                         id="chfin"
@@ -3976,7 +4003,7 @@
                                     />
                                 </div>
                                 <div class="def">
-                                    <label>Total Horas (Calculado)</label>
+                                    <label for="chhoras">Total Horas (Calculado)</label>
                                     <input
                                         type="number"
                                         id="chhoras"
@@ -3999,7 +4026,7 @@
                                     />
                                 </div>
                                 <div class="def" style="grid-column: span 2">
-                                    <label>Lugar / Descripción</label>
+                                    <label for="chdesc">Lugar / Descripción</label>
                                     <input
                                         type="text"
                                         id="chdesc"
@@ -4019,7 +4046,7 @@
                                     />
                                 </div>
                                 <div class="def">
-                                    <label>Gastos ($)</label>
+                                    <label for="chgastos">Gastos ($)</label>
                                     <input
                                         type="number"
                                         id="chgastos"
@@ -4041,7 +4068,7 @@
                                     />
                                 </div>
                                 <div class="def">
-                                    <label>Detalle de gastos</label>
+                                    <label for="chdetgas">Detalle de gastos</label>
                                     <input
                                         type="text"
                                         id="chdetgas"
@@ -4061,7 +4088,7 @@
                                     />
                                 </div>
                                 <div class="def">
-                                    <label>Adelanto ($)</label>
+                                    <label for="chadelanto">Adelanto ($)</label>
                                     <input
                                         type="number"
                                         id="chadelanto"
@@ -4238,7 +4265,7 @@
                             id="admin-user-box-su"
                             style="display: none; min-width: 260px"
                         >
-                            <label>Usuario</label>
+                            <label for="admin-user-select-su">Usuario</label>
                             <select
                                 id="admin-user-select-su"
                                 onchange="selectAdminUser(this.value)"
@@ -4247,7 +4274,7 @@
                             </select>
                         </div>
                         <div class="tbox" style="max-width: 220px">
-                            <label>Mes del sueldo</label>
+                            <label for="su-mes">Mes del sueldo</label>
                             <select
                                 id="su-mes"
                                 onchange="resetSueldoForm(); renderSueldos(); syncSueldoFormEstado('su')"
@@ -4277,11 +4304,11 @@
                             <input type="hidden" id="su-id" />
                             <div class="degrid">
                                 <div class="def">
-                                    <label>Fecha de pago</label>
+                                    <label for="su-fecha">Fecha de pago</label>
                                     <input type="date" id="su-fecha" />
                                 </div>
                                 <div class="def">
-                                    <label>Monto pagado ($)</label>
+                                    <label for="su-monto">Monto pagado ($)</label>
                                     <input
                                         type="number"
                                         id="su-monto"
@@ -4292,7 +4319,7 @@
                                     />
                                 </div>
                                 <div class="def">
-                                    <label>Metodo</label>
+                                    <label for="su-metodo">Metodo</label>
                                     <select id="su-metodo">
                                         <option value="transferencia">Transferencia</option>
                                         <option value="efectivo">Efectivo</option>
@@ -4301,7 +4328,7 @@
                                     </select>
                                 </div>
                                 <div class="def">
-                                    <label>Estado calculado</label>
+                                    <label for="su-estado">Estado calculado</label>
                                     <select
                                         id="su-estado"
                                         disabled
@@ -4313,7 +4340,7 @@
                                     </select>
                                 </div>
                                 <div class="def">
-                                    <label>Nota</label>
+                                    <label for="su-nota">Nota</label>
                                     <input
                                         type="text"
                                         id="su-nota"
@@ -4673,10 +4700,10 @@
                 if (!MD[m]) MD[m] = stateFromDefault(m);
                 const oficinaId = scope === "ra" ? "tof-ra" : "tof";
                 const eventoId = scope === "ra" ? "tev-ra" : "tev";
-                const oficina = parseFloat(
+                const oficina = Number.parseFloat(
                     document.getElementById(oficinaId)?.value,
                 );
-                const evento = parseFloat(
+                const evento = Number.parseFloat(
                     document.getElementById(eventoId)?.value,
                 );
                 MD[m].tarifaOficina = Number.isFinite(oficina) ? oficina : 0;
@@ -5182,14 +5209,47 @@
                     err.classList.add("show");
                     return;
                 }
-                const { data, error } = await sb.auth.signInWithPassword({
-                    email,
-                    password: pass,
-                });
-                if (error) {
-                    err.textContent = "Email o contraseña incorrectos.";
+                let authResult;
+                try {
+                    authResult = await sb.auth.signInWithPassword({
+                        email,
+                        password: pass,
+                    });
+                } catch (authError) {
+                    console.error("No se pudo conectar con Supabase Auth", {
+                        name: authError?.name,
+                        status: authError?.status,
+                        code: authError?.code,
+                    });
+                    err.textContent =
+                        "No se pudo conectar con el servicio de inicio de sesión. Revisá tu conexión e intentá de nuevo.";
                     err.classList.add("show");
-                    document.getElementById("lip").value = "";
+                    return;
+                }
+                const { data, error } = authResult;
+                if (error) {
+                    console.error("Supabase Auth rechazó el inicio de sesión", {
+                        status: error.status,
+                        code: error.code,
+                    });
+                    if (error.code === "email_not_confirmed") {
+                        err.textContent =
+                            "Confirmá tu correo antes de iniciar sesión.";
+                    } else if (error.status === 429) {
+                        err.textContent =
+                            "Hubo demasiados intentos. Esperá un momento y volvé a probar.";
+                    } else if (
+                        error.code === "invalid_credentials" ||
+                        error.status === 400 ||
+                        error.status === 401
+                    ) {
+                        err.textContent = "Email o contraseña incorrectos.";
+                        document.getElementById("lip").value = "";
+                    } else {
+                        err.textContent =
+                            "No se pudo iniciar sesión por un problema del servicio. Intentá de nuevo más tarde.";
+                    }
+                    err.classList.add("show");
                     return;
                 }
                 const { data: rd } = await sb
@@ -6196,7 +6256,7 @@
             function hasAmountValue(v) {
                 if (v === null || v === undefined) return false;
                 const s = String(v).trim();
-                return s !== "" && Number.isFinite(parseFloat(s));
+                return s !== "" && Number.isFinite(Number.parseFloat(s));
             }
             function recalcGastosAdelantosFromDiasGuardados(m) {
                 if (!MD[m]) return;
@@ -6211,7 +6271,7 @@
                 let hasPlanillaImportes = false;
                 const { oficina: tO, evento: tE } = getTarifasForMes(m);
                 dias.forEach((r) => {
-                    let h = parseFloat(r.horas);
+                    let h = Number.parseFloat(r.horas);
                     if (!Number.isFinite(h) || h <= 0)
                         h = calculateTimeDiff(r.horaInicio, r.horaFin);
                     if (r.tipo === "Oficina") {
@@ -6223,8 +6283,8 @@
                     }
                     if (hasAmountValue(r.gastos) || hasAmountValue(r.adelanto))
                         hasPlanillaImportes = true;
-                    gas += parseFloat(r.gastos) || 0;
-                    adel += parseFloat(r.adelanto) || 0;
+                    gas += Number.parseFloat(r.gastos) || 0;
+                    adel += Number.parseFloat(r.adelanto) || 0;
                     const tarifa =
                         r.tipo === "Evento"
                             ? tE
@@ -6284,10 +6344,10 @@
                 }
                 if (field === "gastos")
                     MD[m].gastos =
-                        parseFloat(document.getElementById("dgs")?.value) || 0;
+                        Number.parseFloat(document.getElementById("dgs")?.value) || 0;
                 else
                     MD[m].adelantos =
-                        parseFloat(document.getElementById("dad")?.value) || 0;
+                        Number.parseFloat(document.getElementById("dad")?.value) || 0;
                 calcD();
                 renderAT();
             }
@@ -6349,6 +6409,8 @@
                                 ? " adm"
                                 : "";
                         el.className = "tab" + adm + (t === id ? " on" : "");
+                        if (t === id) el.setAttribute("aria-current", "page");
+                        else el.removeAttribute("aria-current");
                     }
                 });
                 if (id === "md") {
@@ -6557,8 +6619,7 @@
                 const bgrid = document.getElementById("bgrid");
                 if (!bgrid) return;
                 bgrid.innerHTML = BONOS.map((b) => {
-                    const scls = bonosDia ? "" : "";
-                    return `<div class="bcard ${scls}" style="opacity:${bonosDia ? "0.6" : "1"}">
+                    return `<div class="bcard" style="opacity:${bonosDia ? "0.6" : "1"}">
                   <div class="bname">${escHtml(b.name)}</div><div class="bdesc">${escHtml(b.desc)}</div>
                   <div class="bars">${bonoLabel(b)}</div>
                 </div>`;
@@ -6617,7 +6678,7 @@
                     if (n) b.name = n.value.trim() || b.name;
                     if (d) b.desc = d.value.trim();
                     if (t) b.tipo = t.value === "fijo" ? "fijo" : "porcentaje";
-                    if (a) b.valor = parseFloat(a.value) || 0;
+                    if (a) b.valor = Number.parseFloat(a.value) || 0;
                 });
                 const ok = await upsertBonos();
                 if (ok) {
@@ -6803,7 +6864,7 @@
                 else if (r.tipo === "Evento")
                     rowBg = "background:var(--row-evento);";
 
-                const hrs = parseFloat(r.horas) || 0;
+                const hrs = Number.parseFloat(r.horas) || 0;
                 const tarifa =
                     r.tipo === "Evento" ? tE : r.tipo === "Oficina" ? tO : 0;
                 const cobrar = hrs * tarifa;
@@ -6886,7 +6947,7 @@
                 const r = dias[i];
                 if (!r) return;
                 const { oficina: tO, evento: tE } = getTarifasForMes(m);
-                const hrs = parseFloat(r.horas) || 0;
+                const hrs = Number.parseFloat(r.horas) || 0;
                 const tarifa =
                     r.tipo === "Evento" ? tE : r.tipo === "Oficina" ? tO : 0;
                 const cobrar = hrs * tarifa;
@@ -6922,7 +6983,7 @@
                     MD[m]._diasMerged = mergeDias(m, MD[m].dias || []);
                 const dias = MD[m]._diasMerged;
                 document.querySelectorAll('#dtb tr[id^="dr"]').forEach((tr) => {
-                    const i = parseInt(tr.id.replace("dr", ""), 10);
+                    const i = Number.parseInt(tr.id.replace("dr", ""), 10);
                     const r = dias[i];
                     if (!r || isNaN(i)) return;
                     const sel = tr.querySelector("select");
@@ -6970,15 +7031,15 @@
                     bonDia = 0;
                 let hasPlanillaImportes = false;
                 dias.forEach((r) => {
-                    let h = parseFloat(r.horas);
+                    let h = Number.parseFloat(r.horas);
                     if (!Number.isFinite(h) || h <= 0)
                         h = calculateTimeDiff(r.horaInicio, r.horaFin);
                     if (r.tipo === "Oficina") hO += h;
                     else if (r.tipo === "Evento") hE += h;
                     if (hasAmountValue(r.gastos) || hasAmountValue(r.adelanto))
                         hasPlanillaImportes = true;
-                    gas += parseFloat(r.gastos) || 0;
-                    adel += parseFloat(r.adelanto) || 0;
+                    gas += Number.parseFloat(r.gastos) || 0;
+                    adel += Number.parseFloat(r.adelanto) || 0;
                     const tarifa =
                         r.tipo === "Evento"
                             ? tE
@@ -6986,7 +7047,7 @@
                               ? tO
                               : 0;
                     const hrsDia =
-                        parseFloat(r.horas) ||
+                        Number.parseFloat(r.horas) ||
                         calculateTimeDiff(r.horaInicio, r.horaFin);
                     const cobrarDia = hrsDia * tarifa;
                     const bono = BONOS.find((b) => b.id == r.bono);
@@ -7034,13 +7095,13 @@
                     recalcTotalesFromDias(m);
                 else if (isAdm) {
                     MD[m].hrsOficina =
-                        parseFloat(document.getElementById("dho").value) || 0;
+                        Number.parseFloat(document.getElementById("dho").value) || 0;
                     MD[m].hrsEvento =
-                        parseFloat(document.getElementById("dhe").value) || 0;
+                        Number.parseFloat(document.getElementById("dhe").value) || 0;
                     MD[m].gastos =
-                        parseFloat(document.getElementById("dgs").value) || 0;
+                        Number.parseFloat(document.getElementById("dgs").value) || 0;
                     MD[m].adelantos =
-                        parseFloat(document.getElementById("dad").value) || 0;
+                        Number.parseFloat(document.getElementById("dad").value) || 0;
                 }
                 const b = document.getElementById("bsvt");
                 b.disabled = true;
@@ -7296,7 +7357,7 @@
                 ${dolar ? `<div class="rrow"><span class="rl" style="font-size:11px;">Dólar blue: ${fmt(dolar)}</span><span class="rv" style="font-size:11px;color:var(--muted);">${dolarT ? dolarT.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" }) : ""}</span></div>` : ""}`;
             }
 
-            renderAT = function () {
+            function renderAT() {
                 let h = `<thead><tr><th>Mes</th><th class="num">Hrs Of.</th><th class="num">Hrs Ev.</th><th class="num">Total cobrar</th><th class="num">Bonos</th><th class="num">Gastos</th><th class="num">Adelantos</th><th class="num">Saldo</th><th class="num">Sueldo final</th><th class="num">Estado</th><th class="num">Pagado</th><th class="num">Pendiente</th>${dolar ? '<th class="num">USD</th>' : ""}</tr></thead><tbody>`;
                 let sO = 0,
                     sE = 0,
@@ -7364,7 +7425,7 @@
               </tr></tfoot>`;
                 document.getElementById("at").innerHTML = h;
                 renderDashboardSummary();
-            };
+            }
             function goMes(m) {
                 document.getElementById("smd").value = m;
                 diasDirty = false;
@@ -7717,7 +7778,7 @@
                 const mes =
                     document.getElementById("chmes")?.value || "Abril";
                 const dia =
-                    parseInt(document.getElementById("chdia")?.value, 10) || 1;
+                    Number.parseInt(document.getElementById("chdia")?.value, 10) || 1;
                 const mesIndex = Math.max(MESES.indexOf(mes), 0);
                 const fecha = new Date(getActiveYear(), mesIndex, dia);
                 return {
@@ -7814,7 +7875,7 @@
             async function enviarSolicitud() {
                 const mes = document.getElementById("chmes").value;
                 const diaNum =
-                    parseInt(document.getElementById("chdia").value) || 1;
+                    Number.parseInt(document.getElementById("chdia").value) || 1;
                 const tipo = document.getElementById("chtipo").value;
 
                 const horaInicio = normalizeTime24(
@@ -7824,16 +7885,16 @@
                     document.getElementById("chfin").value,
                 );
                 const horas =
-                    parseFloat(document.getElementById("chhoras").value) || 0;
+                    Number.parseFloat(document.getElementById("chhoras").value) || 0;
 
                 const desc = document.getElementById("chdesc").value.trim();
                 const gastos =
-                    parseFloat(document.getElementById("chgastos").value) || 0;
+                    Number.parseFloat(document.getElementById("chgastos").value) || 0;
                 const detGastos = document
                     .getElementById("chdetgas")
                     .value.trim();
                 const adelanto =
-                    parseFloat(document.getElementById("chadelanto").value) ||
+                    Number.parseFloat(document.getElementById("chadelanto").value) ||
                     0;
                 const mi = MESES.indexOf(mes);
                 const year = getActiveYear();
