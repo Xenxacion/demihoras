@@ -42,7 +42,43 @@
         return new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
     }
 
+    function normalizeTime24(value) {
+        const text = String(value ?? "").trim();
+        const match = /^(\d{1,2})(?::?(\d{2}))?$/.exec(text);
+        if (!match) return "";
+        const [, hour, minute = "00"] = match;
+        if (Number(hour) > 23 || Number(minute) > 59) return "";
+        return hour.padStart(2, "0") + ":" + minute;
+    }
+
+    function timeMinutes(value) {
+        const time = normalizeTime24(value);
+        if (!time) return null;
+        const [hour, minute] = time.split(":").map(Number);
+        return hour * 60 + minute;
+    }
+
+    function shiftMinutes(start, end) {
+        const from = timeMinutes(start);
+        const to = timeMinutes(end);
+        if (from === null || to === null) return { total: 0, night: 0 };
+        const until = to < from ? to + 1440 : to;
+        const overlap = (a, b) => Math.max(0, Math.min(until, b) - Math.max(from, a));
+        // Madrugada inicial, noche que cruza las 00:00 y posible noche siguiente.
+        const night = overlap(0, 6 * 60) + overlap(21 * 60, 1440 + 6 * 60)
+            + overlap(1440 + 21 * 60, 2880);
+        return { total: until - from, night };
+    }
+
+    function calculateTimeDiff(start, end) {
+        // Minutos enteros para que 15 y 45 minutos redondeen siempre hacia arriba.
+        return Math.round(shiftMinutes(start, end).total / 30) / 2;
+    }
+
     function transferByWeekday(date) {
+        // Resolución 139/2025, art. 1 (excepción al traslado semanal).
+        // https://www.argentina.gob.ar/normativa/nacional/resoluci%C3%B3n-139-2025-417061/texto
+        if (dateKey(date) === "12/10/2025") return addDays(date, -2);
         const weekday = date.getUTCDay();
         if (weekday === 2) return addDays(date, -1); // Tuesday -> prior Monday.
         if (weekday === 3) return addDays(date, -2); // Wednesday -> prior Monday.
@@ -89,10 +125,15 @@
             add(transferByWeekday(utcDate(y, month, day)), name),
         );
 
-        // The official calendars keep these weekend dates on their original day.
-        // 2025 and 2026 are official dates; later weekend changes are set annually.
         return holidays;
     }
 
-    return { daysInMonth, easterSunday: (year) => dateKey(easterSunday(year)), getArgentinaHolidays };
+    return {
+        daysInMonth,
+        easterSunday: (year) => dateKey(easterSunday(year)),
+        getArgentinaHolidays,
+        normalizeTime24,
+        shiftMinutes,
+        calculateTimeDiff,
+    };
 });

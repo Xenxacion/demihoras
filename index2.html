@@ -2164,7 +2164,6 @@
             const SB_KEY =
                 "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9rdXNzemd3c2VpbnF4eW55a3ZoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc5MDg1MzUsImV4cCI6MjA5MzQ4NDUzNX0._0_5ZgHc9SFqg1oCdkVIlLUHQjssY0s2KGcCpuBMAb4";
             const sb = supabase.createClient(SB_URL, SB_KEY);
-            const ADMIN_EMAILS = ["bradem@gmail.com"];
             const MESES = [
                 "Enero",
                 "Febrero",
@@ -2295,13 +2294,6 @@
                 return !error;
             }
 
-            function resolveRol(email, dbRol) {
-                if (dbRol) return dbRol;
-                if (email && ADMIN_EMAILS.includes(email.toLowerCase()))
-                    return "admin";
-                return "empleado";
-            }
-
             async function doLogin() {
                 const email = document
                     .getElementById("liu")
@@ -2332,7 +2324,7 @@
                     .select("rol")
                     .eq("email", email)
                     .maybeSingle();
-                const rol = resolveRol(email, rd?.rol);
+                const rol = rd?.rol || "empleado";
                 if (rol !== "admin") {
                     await sb.auth.signOut();
                     acc.classList.add("show");
@@ -2636,7 +2628,7 @@
                         .select("rol")
                         .eq("email", email)
                         .maybeSingle();
-                    const rol = resolveRol(email, rd?.rol);
+                    const rol = rd?.rol || "empleado";
                     if (rol === "admin") {
                         cu = { email, rol };
                         document

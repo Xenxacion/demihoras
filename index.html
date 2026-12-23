@@ -48,12 +48,6 @@
                 --glow-amber: rgba(251, 191, 36, 0.1);
                 --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
                 --ease-io: cubic-bezier(0.4, 0, 0.2, 1);
-                --row-fer: rgba(168, 85, 247, 0.14);
-                --row-weekend: rgba(251, 191, 36, 0.1);
-                --row-oficina: rgba(34, 211, 238, 0.12);
-                --row-evento: rgba(34, 197, 94, 0.12);
-                --row-text-fer: rgba(168, 85, 247, 0.95);
-                --row-text-weekend: rgba(251, 191, 36, 0.95);
             }
             * {
                 box-sizing: border-box;
@@ -1653,6 +1647,8 @@
                 color: var(--green);
                 border: 1px solid #a8d5b5;
             }
+            #period-notice[hidden] { display: none; }
+            #period-notice { flex-wrap: wrap; }
             .awn {
                 background: var(--amber-bg);
                 color: var(--amber);
@@ -3147,6 +3143,8 @@
                 #chtbody button { min-height: 42px; }
             }
         </style>
+        <link rel="stylesheet" href="./mejoras.css" />
+        <script src="./solicitudes.js"></script>
     </head>
     <body>
         <div id="loading-screen">
@@ -3172,36 +3170,39 @@
                 <div class="auth-orb auth-orb-3"></div>
                 <div class="auth-grid"></div>
             </div>
-            <div class="lbox">
+            <form class="lbox" onsubmit="event.preventDefault(); doLogin()">
                 <div class="lhero">
                     <div class="lmark">B</div>
                     <div class="lbrand">BRADEM</div>
                     <p class="ltagline">Registro de horas</p>
                 </div>
-                <div id="lerr" class="lerr">Email o contraseña incorrectos</div>
+                <h1 class="login-title">Iniciar sesión</h1>
+                <div id="lerr" role="alert" class="lerr">Email o contraseña incorrectos</div>
                 <div class="lfields">
                     <div class="lfield lfield-a">
-                        <label for="liu">Email</label
+                        <label for="liu">Correo electrónico</label
                         ><input
                             type="email"
                             id="liu"
                             placeholder="tu@email.com"
-                            autocomplete="email"
+                            autocomplete="username" required
                         />
                     </div>
                     <div class="lfield lfield-b">
-                        <label for="lip">Contraseña</label
-                        ><input
-                            type="password"
-                            id="lip"
-                            placeholder="contraseña"
-                            autocomplete="current-password"
-                            onkeydown="if (event.key === 'Enter') doLogin();"
-                        />
+                        <label for="lip">Contraseña</label>
+                        <div class="password-field">
+                            <input type="password" id="lip" required placeholder="Tu contraseña" autocomplete="current-password" />
+                            <button type="button" class="password-toggle" aria-controls="lip" aria-label="Mostrar contraseña" aria-pressed="false" onclick="togglePassword(this)">
+                                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                                    <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>
+                                    <path id="eye-slash" d="M3 3L21 21" visibility="hidden"/>
+                                </svg>
+                            </button>
+                        </div>
                     </div>
                 </div>
-                <button class="lbtn" onclick="doLogin()">Ingresar →</button>
-            </div>
+                <button class="lbtn" type="submit">Ingresar →</button>
+            </form>
         </div>
 
         <div id="app" style="display: none">
@@ -3253,6 +3254,7 @@
             </nav>
             <div class="wrap">
                 <div id="abox"></div>
+                <div id="period-notice" role="status" hidden></div>
                 <div id="save-feedback" class="save-feedback" role="status" aria-live="polite"></div>
 
                 <div
@@ -3283,7 +3285,7 @@
                             <span class="dot dy" id="sdot"></span
                             ><span id="stxt">Obteniendo precio...</span>
                         </p>
-                        <p>Fuente: <strong>dolarapi.com</strong></p>
+                        <p>Fuente: <strong id="dolar-source">dolarapi.com</strong></p>
                     </div>
                     <button class="bref" id="bref" onclick="fetchDolar()">
                         <svg
@@ -3320,7 +3322,7 @@
                         </div>
                         <div class="tbox" style="max-width: 200px">
                             <label for="smr">Mes seleccionado</label>
-                            <select id="smr" onchange="calcR(); loadDashboardPendingCount()">
+                            <select id="smr" onchange="selectReportMonth(this.value); calcR()">
                                 <option>Enero</option>
                                 <option>Febrero</option>
                                 <option>Marzo</option>
@@ -3387,7 +3389,7 @@
                                 step="5"
                                 oninput="onChangePorcExtra()"
                                 onchange="savePorcExtraSetting()"
-                                onblur="savePorcExtraSetting()"
+                                onblur="if (!this.value) this.value = porcExtra"
                             />
                         </div>
                     </div>
@@ -3416,14 +3418,7 @@
                     </button>
                     <div style="height: 24px"></div>
                     <div class="stitle">Todos los meses</div>
-                    <div
-                        style="
-                            background: var(--surface);
-                            border: 1px solid var(--border);
-                            border-radius: var(--radius);
-                            overflow: hidden;
-                        "
-                    >
+                    <div class="annual-table-wrap" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow-x:auto">
                         <table class="atable" id="at">
                             <thead>
                                 <tr>
@@ -3496,12 +3491,7 @@
                             <label for="smd">Mes</label>
                             <select
                                 id="smd"
-                                onchange="
-                                    diasDirty = false;
-                                    resetMonthlySueldoForm();
-                                    onMC(true);
-                                    renderMonthlySueldos();
-                                "
+                                onchange="changeDetailMonth(this)"
                             >
                                 <option>Enero</option>
                                 <option>Febrero</option>
@@ -3579,7 +3569,7 @@
                                         min="0"
                                         step="0.5"
                                         placeholder="0"
-                                        oninput="calcD()"
+                                        oninput="onTotalesManualInput('hrsOficina')"
                                     />
                                 </div>
                                 <div class="def">
@@ -3590,7 +3580,7 @@
                                         min="0"
                                         step="0.5"
                                         placeholder="0"
-                                        oninput="calcD()"
+                                        oninput="onTotalesManualInput('hrsEvento')"
                                     />
                                 </div>
                                 <div class="def">
@@ -3643,6 +3633,12 @@
                     <div class="decard">
                         <div class="dehead">
                             <h3>Detalle día a día</h3>
+                            <div class="day-key" aria-label="Colores de la planilla">
+                                <span data-tone="office">Oficina</span>
+                                <span data-tone="event">Evento</span>
+                                <span data-tone="weekend">Fin de semana</span>
+                                <span data-tone="holiday">Feriado</span>
+                            </div>
                             <div
                                 style="
                                     display: flex;
@@ -3666,29 +3662,29 @@
                             <div class="dtw">
                                 <table class="dt">
                                     <colgroup>
-                                        <col style="width: 11%" />
-                                        <col style="width: 8%" />
+                                        <col style="width: 10%" />
+                                        <col style="width: 10%" />
+                                        <col style="width: 6%" />
+                                        <col style="width: 6%" />
                                         <col style="width: 5%" />
-                                        <col style="width: 5%" />
-                                        <col style="width: 5%" />
-                                        <col style="width: 24%" />
-                                        <col style="width: 7%" />
-                                        <col style="width: 13%" />
-                                        <col style="width: 7%" />
+                                        <col style="width: 19%" />
                                         <col style="width: 7%" />
                                         <col style="width: 12%" />
+                                        <col style="width: 7%" />
+                                        <col style="width: 8%" />
+                                        <col style="width: 10%" />
                                     </colgroup>
                                     <thead>
                                         <tr>
                                             <th>Fecha</th>
                                             <th>Tipo</th>
-                                            <th>Ini</th>
+                                            <th>Inicio</th>
                                             <th>Fin</th>
-                                            <th>Hrs</th>
+                                            <th>Horas</th>
                                             <th>Lugar / descripción</th>
                                             <th>Gastos</th>
                                             <th>Det. gastos</th>
-                                            <th>Adel.</th>
+                                            <th>Adelanto</th>
                                             <th>Bono</th>
                                             <th class="num">Cobrar</th>
                                         </tr>
@@ -3840,7 +3836,7 @@
                             <h3>📤 Cargar horas — solicitud al admin</h3>
                         </div>
                         <div class="debody">
-                            <div id="chabox"></div>
+                            <div id="chabox" role="alert"></div>
                             <div
                                 class="degrid"
                                 style="
@@ -4228,6 +4224,8 @@
                                     <select id="sol-filter-status" onchange="loadMisSolicitudes()">
                                         <option value="">Todos los estados</option>
                                         <option value="pendiente">Pendientes</option>
+                                        <option value="aprobada">Aprobadas</option>
+                                        <option value="rechazada">Rechazadas</option>
                                     </select>
                                 </label>
                                 <label>Mes
@@ -4238,11 +4236,22 @@
                                         <option>Septiembre</option><option>Octubre</option><option>Noviembre</option><option>Diciembre</option>
                                     </select>
                                 </label>
+                                <label>Jornada
+                                    <select id="sol-filter-type" onchange="loadMisSolicitudes()">
+                                        <option value="">Todas las jornadas</option>
+                                        <option>Oficina</option>
+                                        <option>Evento</option>
+                                    </select>
+                                </label>
                                 <label id="sol-filter-user-wrap" style="display:none">Empleado
                                     <input id="sol-filter-user" type="search" placeholder="Buscar por email" oninput="scheduleSolicitudSearch()" autocomplete="off" />
                                 </label>
                             </div>
-                            <div id="sol-results-count" role="status" style="margin:0 0 10px;color:var(--muted);font-size:12px"></div>
+                            <div class="request-tools">
+                                <div id="sol-results-count" role="status"></div>
+                                <button type="button" class="bsave bsave-sm" onclick="resetRequestFilters()">Limpiar filtros</button>
+                                <button type="button" class="bsave bsave-sm" id="sol-export" disabled onclick="exportRequests()">Descargar CSV</button>
+                            </div>
                             <div id="chtbody">
                                 <div
                                     style="
@@ -4277,7 +4286,7 @@
                             <label for="su-mes">Mes del sueldo</label>
                             <select
                                 id="su-mes"
-                                onchange="resetSueldoForm(); renderSueldos(); syncSueldoFormEstado('su')"
+                                onchange="selectReportMonth(this.value); renderSueldos()"
                             >
                                 <option>Enero</option>
                                 <option>Febrero</option>
@@ -4482,12 +4491,9 @@
                 "Noviembre",
                 "Diciembre",
             ];
-            const ADMIN_EMAILS = ["bradem@gmail.com"];
-            const DEFAULT_VIEW_EMAIL = "neienowo@gmail.com";
             const FIRST_WORK_YEAR = 2025;
             let activeYear = FIRST_WORK_YEAR;
             let activeYearInitialized = false;
-            let initialMonthDefaultsApplied = false;
             let cargaHorasDateApplied = false;
 
             function getActiveYear() {
@@ -4513,23 +4519,52 @@
                 if (label) label.textContent = `· ${getActiveYear()}`;
             }
 
-            async function setActiveYear(year) {
+            async function withLoading(task) {
+                const app = document.getElementById("app");
+                // Una lectura iniciada antes de un guardado no debe reemplazarlo.
+                ++pollSequence;
+                app.inert = true;
+                app.setAttribute("aria-busy", "true");
+                try {
+                    return await task();
+                } finally {
+                    app.inert = false;
+                    app.removeAttribute("aria-busy");
+                }
+            }
+
+            function setActiveYear(year) {
+                return withLoading(() => changeYear(year));
+            }
+
+            async function changeYear(year) {
                 const nextYear = Number(year);
                 if (!Number.isInteger(nextYear) || nextYear < FIRST_WORK_YEAR)
                     return;
                 if (nextYear === getActiveYear()) return;
+                if (diasDirty && !confirm("Hay cambios sin guardar. ¿Cambiar de año y descartarlos?")) {
+                    renderYearSelect();
+                    return;
+                }
+                const previousYear = getActiveYear();
+                const wasDirty = diasDirty;
                 activeYear = nextYear;
                 cargaHorasDateApplied = false;
-                initialMonthDefaultsApplied = false;
                 diasDirty = false;
                 renderYearSelect();
                 const loaded = await loadCloud();
-                await loadSueldos(false);
+                if (getActiveYear() !== nextYear) return;
                 if (!loaded) {
-                    showAlert("er", "No se pudo cargar la información del año seleccionado.");
+                    activeYear = previousYear;
+                    diasDirty = wasDirty;
+                    renderYearSelect();
+                    showAlert("er", "No se pudo cargar el año seleccionado. Se conserva el año anterior.");
                     return;
                 }
-                loadDashboardPendingCount();
+                selectLoadedMonth();
+                resetSueldoForm();
+                resetMonthlySueldoForm();
+                setCloud(true);
                 onMC(true);
                 calcR();
                 renderAT();
@@ -4540,11 +4575,14 @@
                 }
                 if (curTab === "su") renderSueldos();
             }
-            function resolveRol(email, dbRol) {
-                if (dbRol) return dbRol;
-                if (email && ADMIN_EMAILS.includes(email.toLowerCase()))
-                    return "admin";
-                return "empleado";
+            async function readProfile(user) {
+                const email = dataEmail(user?.email);
+                if (!email) throw new Error("Sesión sin correo electrónico");
+                const { data, error } = await sb.from("bw_roles")
+                    .select("rol").eq("email", email).maybeSingle();
+                if (error) throw error;
+                const rol = data?.rol === "admin" ? "admin" : "empleado";
+                return { email, rol, display: rol === "admin" ? "Administrador" : "Empleado" };
             }
 
             let cu = null,
@@ -4562,6 +4600,7 @@
             let diasDirty = false,
                 diasEditUntil = 0;
             let cloudLoadSeq = 0,
+                pollSequence = 0,
                 tarifaOficina = 7000,
                 tarifaEvento = 7000;
             let solicitudesLoadSeq = 0,
@@ -4590,6 +4629,7 @@
             async function saveTarifaSetting() {
                 const m = getMesSafe();
                 if (!MD[m]) MD[m] = stateFromDefault(m);
+                if (!validarPlanilla(m)) return;
                 const inputTof =
                     document.getElementById(
                         curTab === "md" ? "tof" : "tof-ra",
@@ -4602,6 +4642,10 @@
                     ) ||
                     document.getElementById("tev") ||
                     document.getElementById("tev-ra");
+                if ([inputTof, inputTev].some((el) => !el?.value || Number(el.value) < 0)) {
+                    showAlert("er", "Completá las dos tarifas con importes no negativos.");
+                    return;
+                }
                 MD[m].tarifaOficina = numberOrDefault(
                     inputTof?.value,
                     tarifaOficina,
@@ -4627,6 +4671,7 @@
             function calcAll() {
                 calcR();
                 calcD();
+                renderAT();
                 renderBonos();
                 if (curTab === "su") renderSueldos();
             }
@@ -4639,9 +4684,9 @@
                 if (!error && data) {
                     data.forEach((r) => {
                         if (r.key === "tarifa_oficina")
-                            tarifaOficina = Number(r.value) || 7000;
+                            tarifaOficina = numberOrDefault(r.value, 7000);
                         if (r.key === "tarifa_evento")
-                            tarifaEvento = Number(r.value) || 7000;
+                            tarifaEvento = numberOrDefault(r.value, 7000);
                     });
                 }
                 setTarifaInputs(undefined, "all");
@@ -4698,6 +4743,7 @@
                         : document.getElementById("smd")?.value;
                 if (!m) return;
                 if (!MD[m]) MD[m] = stateFromDefault(m);
+                if (scope === "md") diasDirty = true;
                 const oficinaId = scope === "ra" ? "tof-ra" : "tof";
                 const eventoId = scope === "ra" ? "tev-ra" : "tev";
                 const oficina = Number.parseFloat(
@@ -4708,10 +4754,13 @@
                 );
                 MD[m].tarifaOficina = Number.isFinite(oficina) ? oficina : 0;
                 MD[m].tarifaEvento = Number.isFinite(evento) ? evento : 0;
-                if (MD[m]._diasMerged?.length || MD[m].dias?.length)
-                    recalcTotalesFromDias(m, true);
                 if (scope === "ra") calcR();
-                else calcD();
+                else {
+                    calcD();
+                    if (MD[m]._diasMerged?.length) {
+                        MD[m]._diasMerged.forEach((_, i) => recalcRow(i, false));
+                    }
+                }
                 renderAT();
             }
 
@@ -4743,6 +4792,13 @@
 
             async function savePorcExtraSetting() {
                 if (!isAdm) return true;
+                clearTimeout(porcExtraSaveTimer);
+                const extra = document.getElementById("pextra");
+                if (extra && (!extra.value || extra.valueAsNumber < 0 || extra.valueAsNumber > 100)) {
+                    extra.value = porcExtra;
+                    showAlert("er", "El extra debe estar entre 0 y 100 %.");
+                    return false;
+                }
                 const { error } = await sb
                     .from("bw_config")
                     .upsert(
@@ -4754,27 +4810,69 @@
             }
 
             function onChangePorcExtra() {
-                porcExtra = numberOrDefault(
-                    document.getElementById("pextra")?.value,
-                    50,
-                );
-                if (porcExtraSaveTimer) clearTimeout(porcExtraSaveTimer);
+                clearTimeout(porcExtraSaveTimer);
+                const next = document.getElementById("pextra").valueAsNumber;
+                if (!Number.isFinite(next) || next < 0 || next > 100) return;
+                porcExtra = next;
                 porcExtraSaveTimer = setTimeout(savePorcExtraSetting, 500);
                 calcAll();
             }
             function getCurrentMonthName() {
                 return MESES[new Date().getMonth()] || "Abril";
             }
-            function applyInitialMonthDefaults() {
-                if (initialMonthDefaultsApplied) return;
-                if (getActiveYear() !== new Date().getFullYear()) return;
-                initialMonthDefaultsApplied = true;
-                const mes = getCurrentMonthName();
-                ["smr", "smd"].forEach((id) => {
-                    const el = document.getElementById(id);
-                    if (el && [...el.options].some((o) => o.value === mes))
-                        el.value = mes;
-                });
+            function monthHasActivity(m) {
+                const d = MD[m];
+                return Boolean(d?.hrsOficina || d?.hrsEvento || d?.gastos || d?.adelantos ||
+                    d?.dias?.some(r => Number(r.horas) || r.horaInicio || r.horaFin || r.desc ||
+                        Number(r.gastos) || Number(r.adelanto)) ||
+                    SUELDOS.some(row => row.mes === m));
+            }
+            function selectReportMonth(m) {
+                if (!MESES.includes(m)) return;
+                const selectors = ["smr", "smd", "su-mes"].map(id => document.getElementById(id));
+                const changed = selectors.some(el => el.value !== m);
+                for (const el of selectors) el.value = m;
+                if (changed) {
+                    resetMonthlySueldoForm();
+                    resetSueldoForm();
+                }
+                loadDashboardPendingCount();
+            }
+            function selectLoadedMonth(initial = false) {
+                const preferred = initial ? getCurrentMonthName() : document.getElementById("smr").value;
+                const latest = [...MESES].reverse().find(monthHasActivity);
+                selectReportMonth(monthHasActivity(preferred) ? preferred : latest || preferred);
+                const notice = document.getElementById("period-notice");
+                notice.hidden = true;
+                if (!latest) showEmptyYearNotice();
+            }
+            async function showEmptyYearNotice() {
+                const seq = cloudLoadSeq;
+                const owner = currentDataEmail();
+                const year = getActiveYear();
+                const notice = document.getElementById("period-notice");
+                const results = await Promise.all(["bw_meses", "bw_sueldos"].map(table =>
+                    sb.from(table).select("anio").eq("email", owner)));
+                if (seq !== cloudLoadSeq || owner !== currentDataEmail() ||
+                    year !== getActiveYear() || MESES.some(monthHasActivity) || diasDirty) return;
+                const other = results.flatMap(result => result.data || [])
+                    .map(r => Number(r.anio)).filter(y => Number.isInteger(y) &&
+                        y >= FIRST_WORK_YEAR && y <= 2100 && y !== year).sort((a,b) => b-a)[0];
+                notice.className = "alert awn";
+                notice.textContent = "Sin horas ni pagos visibles para el usuario seleccionado en " + year + ". ";
+                if (other) {
+                    const button = document.createElement("button");
+                    button.type = "button";
+                    button.className = "bsync";
+                    button.textContent = "Ver registros de " + other;
+                    button.onclick = () => setActiveYear(other);
+                    notice.append(button);
+                } else {
+                    notice.append(results.some(result => result.error)
+                        ? "No se pudieron consultar otros años."
+                        : "Revisá la cuenta seleccionada y los permisos de lectura.");
+                }
+                notice.hidden = false;
             }
             function applyCargaHorasCurrentDateOnce() {
                 if (cargaHorasDateApplied) return false;
@@ -4847,53 +4945,6 @@
                     ),
                 };
             }
-            function isLegacyMayoImportState(m, state) {
-                if (m !== "Mayo" || !state) return false;
-                const dias = Array.isArray(state.dias) ? state.dias : [];
-                return (
-                    Number(state.hrsOficina) === 8 &&
-                    Number(state.hrsEvento) === 63 &&
-                    Number(state.gastos) === 48850 &&
-                    Number(state.adelantos) === 0 &&
-                    dias.length >= 10 &&
-                    dias.some((d) =>
-                        String(d.desc || "")
-                            .toLowerCase()
-                            .includes("club arenas"),
-                    ) &&
-                    dias.some((d) =>
-                        String(d.desc || "")
-                            .toLowerCase()
-                            .includes("expo mate"),
-                    )
-                );
-            }
-            function shouldCleanLegacyMayoImport(owner, m, state) {
-                return (
-                    !ADMIN_EMAILS.includes(dataEmail(owner)) &&
-                    isLegacyMayoImportState(m, state)
-                );
-            }
-            async function fetchMesForEmail(email, m, year = getActiveYear()) {
-                const owner = dataEmail(email);
-                const { data, error } = await sb
-                    .from("bw_meses")
-                    .select("*")
-                    .eq("email", owner)
-                    .eq("anio", year)
-                    .eq("mes", m)
-                    .limit(1);
-                if (error) return { state: null, error };
-                const state = data?.[0]
-                    ? stateFromRow(data[0])
-                    : stateFromDefault(m);
-                return {
-                    state: shouldCleanLegacyMayoImport(owner, m, state)
-                        ? stateFromDefault(m)
-                        : state,
-                    error: null,
-                };
-            }
             async function saveMesForEmail(email, m, state, year = getActiveYear()) {
                 if (!isAdm) return false;
                 const owner = dataEmail(email);
@@ -4915,23 +4966,8 @@
                     ),
                     dias: state.dias || [],
                 };
-                const { data: exists, error: findError } = await sb
-                    .from("bw_meses")
-                    .select("mes")
-                    .eq("email", owner)
-                    .eq("anio", year)
-                    .eq("mes", m)
-                    .limit(1);
-                if (findError) return false;
-                const q = exists?.length
-                    ? sb
-                          .from("bw_meses")
-                          .update(payload)
-                          .eq("email", owner)
-                          .eq("anio", year)
-                          .eq("mes", m)
-                    : sb.from("bw_meses").insert(payload);
-                const { error } = await q;
+                const { error } = await sb.from("bw_meses")
+                    .upsert(payload, { onConflict: "email,anio,mes" });
                 return !error;
             }
             async function loadAdminUsers() {
@@ -4958,13 +4994,12 @@
                 (sols || []).forEach((s) => add(s.empleado_email, "empleado"));
                 const { data: meses } = await sb
                     .from("bw_meses")
-                    .select("email");
+                    .select("email,anio,mes");
                 (meses || []).forEach((m) => add(m.email, "empleado"));
                 const { data: sueldos } = await sb
                     .from("bw_sueldos")
-                    .select("email");
+                    .select("email,anio,mes");
                 (sueldos || []).forEach((s) => add(s.email, "empleado"));
-                add(DEFAULT_VIEW_EMAIL, "empleado");
                 adminUsers = [...found.values()].sort((a, b) => {
                     if (a.rol === "admin" && b.rol !== "admin") return 1;
                     if (a.rol !== "admin" && b.rol === "admin") return -1;
@@ -4976,15 +5011,21 @@
                     !viewedEmail ||
                     !adminUsers.some((u) => u.email === viewedEmail)
                 ) {
-                    const preferred = adminUsers.find(
-                        (u) => u.email === DEFAULT_VIEW_EMAIL,
-                    );
-                    viewedEmail =
-                        (
-                            preferred ||
-                            adminUsers.find((u) => u.rol !== "admin") ||
-                            adminUsers[0]
-                        )?.email || dataEmail(cu.email);
+                    // Evitar abrir por orden alfabético una cuenta sin planillas ni pagos.
+                    const rows = [...(meses || []), ...(sueldos || [])];
+                    const recent = new Map();
+                    for (const row of rows) {
+                        const index = MESES.indexOf(row.mes);
+                        const email = dataEmail(row.email);
+                        const year = Number(row.anio);
+                        if (!Number.isInteger(year) || year < FIRST_WORK_YEAR ||
+                            year > getActiveYear() || index < 0) continue;
+                        const period = year * 12 + index;
+                        recent.set(email, Math.max(period, recent.get(email) ?? -1));
+                    }
+                    const withData = adminUsers.filter(u => recent.has(u.email));
+                    withData.sort((a, b) => recent.get(b.email) - recent.get(a.email));
+                    viewedEmail = (withData[0] || adminUsers[0]).email;
                 }
                 renderAdminUserSelect();
             }
@@ -4992,7 +5033,7 @@
                 const opts = adminUsers
                     .map(
                         (u) =>
-                            `<option value="${u.email}">${u.email}${u.rol === "admin" ? " (admin)" : ""}</option>`,
+                            `<option value="${escAttr(u.email)}">${escHtml(u.email)}${u.rol === "admin" ? " (admin)" : ""}</option>`,
                     )
                     .join("");
                 [
@@ -5013,7 +5054,10 @@
                 const selRa = document.getElementById("admin-user-select-ra");
                 if (selRa) selRa.value = viewedEmail;
             }
-            async function selectAdminUser(email) {
+            function selectAdminUser(email) {
+                return withLoading(() => changeUser(email));
+            }
+            async function changeUser(email) {
                 const next = dataEmail(email);
                 if (!next || next === viewedEmail) return;
                 if (
@@ -5026,22 +5070,24 @@
                     return;
                 }
                 const prev = viewedEmail;
+                const wasDirty = diasDirty;
                 viewedEmail = next;
                 diasDirty = false;
                 resetMonthlySueldoForm();
                 const loaded = await loadCloud();
                 if (!loaded) {
-                    if (viewedEmail === next) viewedEmail = prev;
+                    if (viewedEmail === next) { viewedEmail = prev; diasDirty = wasDirty; }
                     renderAdminUserSelect();
+                    showAlert("er", "No se pudieron cargar los datos del usuario seleccionado. Se conserva el usuario anterior.");
                     return;
                 }
-                await loadSueldos(false);
+                selectLoadedMonth();
+                resetSueldoForm();
                 renderAdminUserSelect();
                 renderBonos();
                 renderBcfg();
                 onMC(true);
                 calcR();
-                loadDashboardPendingCount();
                 renderAT();
                 renderSueldos();
                 setEditable(isAdm);
@@ -5049,60 +5095,16 @@
             }
 
             // --- HORAS FORMATO 24 h (HH:mm) ---
-            function normalizeTime24(v) {
-                if (v === null || v === undefined) return "";
-                const s = String(v).trim();
-                if (!s) return "";
-                const m = s.match(/^(\d{1,2}):(\d{2})$/);
-                if (m) {
-                    const h = Number(m[1]),
-                        min = Number(m[2]);
-                    if (h >= 0 && h <= 23 && min >= 0 && min <= 59)
-                        return (
-                            String(h).padStart(2, "0") +
-                            ":" +
-                            String(min).padStart(2, "0")
-                        );
-                }
-                const d = s.replace(/\D/g, "");
-                if (d.length >= 1 && d.length <= 2) {
-                    const h = Number(d);
-                    if (h >= 0 && h <= 23)
-                        return String(h).padStart(2, "0") + ":00";
-                }
-                if (d.length === 3) {
-                    const h = Number(d[0]),
-                        min = Number(d.slice(1));
-                    if (h <= 9 && min <= 59)
-                        return (
-                            String(h).padStart(2, "0") +
-                            ":" +
-                            String(min).padStart(2, "0")
-                        );
-                }
-                if (d.length === 4) {
-                    const h = Number(d.slice(0, 2)),
-                        min = Number(d.slice(2));
-                    if (h <= 23 && min <= 59)
-                        return (
-                            String(h).padStart(2, "0") +
-                            ":" +
-                            String(min).padStart(2, "0")
-                        );
-                }
-                return s;
-            }
+            const { normalizeTime24, calculateTimeDiff, shiftMinutes } = window.BRADEM_CALENDAR;
             function formatTimeInput24(v) {
-                const d = String(v || "")
-                    .replace(/\D/g, "")
-                    .slice(0, 4);
-                if (!d) return "";
-                if (d.length <= 2) return d;
-                return d.slice(0, 2) + ":" + d.slice(2);
+                const text = String(v ?? "").trim();
+                return /^\d{4}$/.test(text)
+                    ? text.slice(0, 2) + ":" + text.slice(2)
+                    : text;
             }
             function commitTimeInput24(el) {
                 if (!el) return "";
-                el.value = normalizeTime24(el.value);
+                el.value = normalizeTime24(el.value) || el.value.trim();
                 return el.value;
             }
             function fmtHora24(v) {
@@ -5116,18 +5118,6 @@
             }
 
             // --- LOGICA TIEMPO Y AUTO-CALCULO ---
-            function calculateTimeDiff(inicio, fin) {
-                inicio = normalizeTime24(inicio);
-                fin = normalizeTime24(fin);
-                if (!inicio || !fin) return 0;
-                let [ih, im] = inicio.split(":").map(Number);
-                let [fh, fm] = fin.split(":").map(Number);
-                let start = ih + im / 60;
-                let end = fh + fm / 60;
-                if (end < start) end += 24; // cruzó la madrugada
-                let diff = end - start;
-                return Math.round(diff * 2) / 2; // redondear a 0.5 más cercano
-            }
             function calcHorasCH(commit = false) {
                 const elIni = document.getElementById("chinicio"),
                     elFin = document.getElementById("chfin");
@@ -5140,9 +5130,8 @@
                 }
                 const ini = normalizeTime24(elIni?.value || "");
                 const fin = normalizeTime24(elFin?.value || "");
-                if (ini && fin)
-                    document.getElementById("chhoras").value =
-                        calculateTimeDiff(ini, fin);
+                document.getElementById("chhoras").value =
+                    ini && fin ? calculateTimeDiff(ini, fin) : "";
             }
             function autoCalcListHrs(i, commit = false) {
                 const m = document.getElementById("smd").value;
@@ -5165,20 +5154,11 @@
                 }
                 const ini = normalizeTime24(r.horaInicio);
                 const fin = normalizeTime24(r.horaFin);
-                if (ini && fin) {
-                    const horasCalculadas = calculateTimeDiff(
-                        ini,
-                        fin,
-                    );
-                    r.horaInicio = ini;
-                    r.horaFin = fin;
-                    r.horas = horasCalculadas;
-                    const inpHoras = document.querySelector(
-                        `#dr${i} input[step="0.5"]`,
-                    );
-                    if (inpHoras) inpHoras.value = horasCalculadas;
-                    recalcRow(i);
-                }
+                if (commit && !r.horaInicio && !r.horaFin) return;
+                r.horas = ini && fin ? calculateTimeDiff(ini, fin) : "";
+                const inpHoras = tr?.querySelector('input[step="0.5"]');
+                if (inpHoras) inpHoras.value = r.horas;
+                recalcRow(i);
             }
 
             function getMesSafe() {
@@ -5190,7 +5170,30 @@
                 return el ? el.value : "Abril";
             }
 
+            function togglePassword(button) {
+                const field = document.getElementById("lip");
+                const visible = field.type === "password";
+                field.type = visible ? "text" : "password";
+                button.setAttribute("aria-pressed", String(visible));
+                document.getElementById("eye-slash").setAttribute("visibility", visible ? "visible" : "hidden");
+            }
+
             async function doLogin() {
+                const button = document.querySelector(".lbtn");
+                if (button.disabled) return;
+                button.disabled = true;
+                button.textContent = "Ingresando…";
+                try {
+                    await authenticate();
+                } catch {
+                    showLoginScreen("No pudimos verificar tu perfil. Revisá tu conexión y volvé a ingresar.");
+                } finally {
+                    button.disabled = false;
+                    button.textContent = "Ingresar →";
+                }
+            }
+
+            async function authenticate() {
                 const email = document
                     .getElementById("liu")
                     .value.trim()
@@ -5252,17 +5255,8 @@
                     err.classList.add("show");
                     return;
                 }
-                const { data: rd } = await sb
-                    .from("bw_roles")
-                    .select("rol")
-                    .eq("email", email)
-                    .maybeSingle();
-                const rol = resolveRol(email, rd?.rol);
-                cu = {
-                    email,
-                    rol,
-                    display: rol === "admin" ? "Administrador" : "Empleado",
-                };
+                cu = await readProfile(data.user);
+                document.getElementById("lip").value = "";
                 MD = {};
                 BONOS = [];
                 SUELDOS = [];
@@ -5271,7 +5265,6 @@
                 dolarT = null;
                 viewedEmail = "";
                 adminUsers = [];
-                initialMonthDefaultsApplied = false;
                 cargaHorasDateApplied = false;
                 activeYearInitialized = false;
                 if (window._poll) {
@@ -5291,158 +5284,26 @@
             }
 
             async function doLogout() {
-                await sb.auth.signOut();
-                cu = null;
-                isAdm = false;
-                viewedEmail = "";
-                adminUsers = [];
-                MD = {};
-                BONOS = [];
-                SUELDOS = [];
-                selBonos = {};
-                dolar = null;
-                dolarT = null;
-                initialMonthDefaultsApplied = false;
-                cargaHorasDateApplied = false;
-                if (window._poll) {
-                    clearInterval(window._poll);
-                    window._poll = null;
+                if (diasDirty && !confirm("Hay cambios sin guardar. ¿Salir y descartarlos?")) return;
+                clearTimeout(porcExtraSaveTimer);
+                clearTimeout(solicitudesSearchTimer);
+                clearInterval(window._poll);
+                if (window._tarifaSub) sb.removeChannel(window._tarifaSub);
+                document.getElementById("app").inert = true;
+                try {
+                    const { error } = await sb.auth.signOut({ scope: "local" });
+                    if (error) throw error;
+                    // También descarta formularios, HTML y respuestas pendientes de la sesión anterior.
+                    diasDirty = false;
+                    location.reload();
+                } catch {
+                    document.getElementById("app").inert = false;
+                    setupTarifaListener();
+                    startPolling();
+                    showAlert("er", "No se pudo cerrar la sesión. Revisá la conexión y volvé a intentar.");
                 }
-                document.getElementById("login-screen").style.display = "flex";
-                document
-                    .getElementById("login-screen")
-                    .classList.remove("hidden");
-                document.getElementById("app").style.display = "none";
-                document.getElementById("liu").value = "";
-                document.getElementById("lip").value = "";
-                setAdminElementsVisible(false);
-                document.getElementById("admin-user-box-ra").style.display =
-                    "none";
             }
 
-            // Importado desde horas.csv (Mayo 2026)
-            const MAYO_IMPORT_DIAS = [
-                {
-                    fecha: "01/05/2026",
-                    dia: "VIE",
-                    tipo: "Evento",
-                    horaInicio: "",
-                    horaFin: "",
-                    horas: 12,
-                    desc: "Club Arenas",
-                    gastos: 30000,
-                    detGastos: "comida que compro Jorge y viatico viaje",
-                    adelanto: "",
-                },
-                {
-                    fecha: "02/05/2026",
-                    dia: "SÁB",
-                    tipo: "Evento",
-                    horaInicio: "",
-                    horaFin: "",
-                    horas: 14,
-                    desc: "Cancha San Lorenzo",
-                    gastos: "",
-                    detGastos: "",
-                    adelanto: "",
-                },
-                {
-                    fecha: "07/05/2026",
-                    dia: "JUE",
-                    tipo: "Oficina",
-                    horaInicio: "",
-                    horaFin: "",
-                    horas: 4,
-                    desc: "",
-                    gastos: 2900,
-                    detGastos: "sube",
-                    adelanto: "",
-                },
-                {
-                    fecha: "15/05/2026",
-                    dia: "VIE",
-                    tipo: "Evento",
-                    horaInicio: "",
-                    horaFin: "",
-                    horas: 4,
-                    desc: "Cubo de vidrio evento fitness",
-                    gastos: 2900,
-                    detGastos: "Sube",
-                    adelanto: "",
-                },
-                {
-                    fecha: "17/05/2026",
-                    dia: "DOM",
-                    tipo: "Evento",
-                    horaInicio: "",
-                    horaFin: "",
-                    horas: 7,
-                    desc: "Evento Streaming",
-                    gastos: 1450,
-                    detGastos: "Sube",
-                    adelanto: "",
-                },
-                {
-                    fecha: "20/05/2026",
-                    dia: "MIÉ",
-                    tipo: "Oficina",
-                    horaInicio: "",
-                    horaFin: "",
-                    horas: 4,
-                    desc: "",
-                    gastos: 2900,
-                    detGastos: "Sube",
-                    adelanto: "",
-                },
-                {
-                    fecha: "22/05/2026",
-                    dia: "VIE",
-                    tipo: "Evento",
-                    horaInicio: "",
-                    horaFin: "",
-                    horas: 10,
-                    desc: "expo mate",
-                    gastos: 2900,
-                    detGastos: "sube",
-                    adelanto: "",
-                },
-                {
-                    fecha: "23/05/2026",
-                    dia: "SÁB",
-                    tipo: "Evento",
-                    horaInicio: "",
-                    horaFin: "",
-                    horas: 6,
-                    desc: "expo mate",
-                    gastos: 2900,
-                    detGastos: "sube",
-                    adelanto: "",
-                },
-                {
-                    fecha: "24/05/2026",
-                    dia: "DOM",
-                    tipo: "Evento",
-                    horaInicio: "",
-                    horaFin: "",
-                    horas: 4,
-                    desc: "expo mate",
-                    gastos: 1450,
-                    detGastos: "sube",
-                    adelanto: "",
-                },
-                {
-                    fecha: "25/05/2026",
-                    dia: "LUN",
-                    tipo: "Evento",
-                    horaInicio: "",
-                    horaFin: "",
-                    horas: 6,
-                    desc: "expo mate",
-                    gastos: 1450,
-                    detGastos: "sube",
-                    adelanto: "",
-                },
-            ];
             function defMes(m) {
                 return {
                     mes: m,
@@ -5486,48 +5347,30 @@
                 ];
             }
 
-            async function loadCloud() {
+            async function loadCloud(initial = false) {
                 ldmsg("Cargando meses...");
                 const owner = currentDataEmail();
                 const loadSeq = ++cloudLoadSeq;
-                const { data: mr, error: mrError } = await sb
-                    .from("bw_meses")
-                    .select("*")
-                    .eq("email", owner)
-                    .eq("anio", getActiveYear());
+                const year = getActiveYear();
+                const [months, bonuses, payments] = await Promise.all([
+                    sb.from("bw_meses").select("*").eq("email", owner).eq("anio", year),
+                    sb.from("bw_bonos").select("*").order("id"),
+                    queryPayments(owner, year),
+                ]);
                 if (loadSeq !== cloudLoadSeq) return false;
-                if (mrError) {
+                if (months.error || bonuses.error || (payments.error && !initial)) {
                     setCloud(false);
                     return false;
                 }
+                const mr = months.data;
+                const br = bonuses.data;
                 const nextMD = {};
                 const nextSelBonos = {};
-                const cleanupMonths = [];
                 MESES.forEach((m) => {
                     const r = mr?.find((x) => x.mes === m);
-                    if (r) {
-                        const state = stateFromRow(r);
-                        if (shouldCleanLegacyMayoImport(owner, m, state)) {
-                            nextMD[m] = stateFromDefault(m);
-                            cleanupMonths.push(m);
-                        } else {
-                            nextMD[m] = state;
-                        }
-                    } else {
-                        nextMD[m] = stateFromDefault(m);
-                    }
+                    nextMD[m] = r ? stateFromRow(r) : stateFromDefault(m);
                 });
 
-                ldmsg("Cargando bonos...");
-                const { data: br, error: brError } = await sb
-                    .from("bw_bonos")
-                    .select("*")
-                    .order("id");
-                if (loadSeq !== cloudLoadSeq) return false;
-                if (brError) {
-                    setCloud(false);
-                    return false;
-                }
                 if (br && br.length > 0) {
                     BONOS = br.map((b) => ({
                         id: b.id,
@@ -5538,27 +5381,49 @@
                     }));
                 } else {
                     BONOS = defBonos();
-                    upsertBonos();
                 }
                 renderCargaHorasBonos();
+                if (payments.error) return "sinPagos";
+                SUELDOS = payments.data || [];
                 MD = nextMD;
                 selBonos = nextSelBonos;
                 MESES.forEach((m) => {
                     recalcGastosAdelantosFromDiasGuardados(m);
                 });
-                if (isAdm) {
-                    cleanupMonths.forEach((m) => {
-                        saveMesForEmail(owner, m, nextMD[m]).then((ok) => {
-                            if (owner === currentDataEmail()) setCloud(ok);
-                        });
-                    });
-                }
                 return true;
             }
 
-            async function upsertMes(m, owner = currentDataEmail()) {
+            function validarPlanilla(m) {
                 const d = MD[m];
-                const ok = await saveMesForEmail(owner, m, d);
+                if (!d) return false;
+                const invalido = (n) => !Number.isFinite(Number(n)) || Number(n) < 0;
+                for (const r of d._diasMerged || d.dias || []) {
+                    const inicio = r.horaInicio || r.hora_inicio;
+                    const fin = r.horaFin || r.hora_fin;
+                    if ((inicio || fin) && (!normalizeTime24(inicio) || !normalizeTime24(fin))) {
+                        showAlert("er", r.fecha + " · Completá ambos horarios en formato de 24 horas o dejalos vacíos.");
+                        return false;
+                    }
+                    if ([r.horas, r.gastos, r.adelanto].some((n) => invalido(n ?? 0)) || Number(r.horas) > 24) {
+                        showAlert("er", r.fecha + " · Usá entre 0 y 24 horas e importes no negativos.");
+                        return false;
+                    }
+                }
+                if (Object.keys(camposTotales).some((field) => invalido(d[field]))) {
+                    showAlert("er", "Los totales deben ser números no negativos.");
+                    return false;
+                }
+                return true;
+            }
+            async function upsertMes(m, owner = currentDataEmail()) {
+                if (diasDirty) syncMergedToMD(m);
+                const d = MD[m];
+                const ok = await withLoading(() => saveMesForEmail(owner, m, d));
+                if (ok && curTab === "md" && MD[m] === d) {
+                    snapshotDetail(m);
+                    diasDirty = false;
+                    diasEditUntil = 0;
+                }
                 return ok;
             }
             async function upsertBonos() {
@@ -5722,31 +5587,26 @@
                 return `<span style="display:inline-flex;align-items:center;gap:6px;background:var(--surface2);color:${status.color};border:1px solid var(--border);border-radius:999px;padding:4px 9px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;">${status.label}</span>`;
             }
 
-            async function loadSueldos(showErrors = false) {
-                const owner = currentDataEmail();
-                if (!owner || !sb) return false;
-                const { data, error } = await sb
-                    .from("bw_sueldos")
-                    .select("*")
-                    .eq("email", owner)
-                    .eq("anio", getActiveYear())
+            function queryPayments(owner, year) {
+                return sb.from("bw_sueldos").select("*")
+                    .eq("email", owner).eq("anio", year)
                     .order("fecha_pago", { ascending: false })
                     .order("created_at", { ascending: false });
+            }
+
+            async function loadSueldos() {
+                const owner = currentDataEmail();
+                if (!owner || !sb) return false;
+                ++pollSequence;
+                const seq = cloudLoadSeq;
+                const { data, error } = await queryPayments(owner, getActiveYear());
+                if (seq !== cloudLoadSeq) return false;
                 if (error) {
-                    SUELDOS = [];
-                    if (showErrors) {
-                        showAlert(
-                            "er",
-                            "No se pudieron cargar los sueldos. Ejecuta supabase.sql en Supabase.",
-                        );
-                    }
-                    renderAT();
-                    renderDashboardSummary();
-                    renderSueldos();
-                    renderMonthlySueldos();
-                    if (curTab === "md") calcD();
+                    setCloud(false);
+                    showAlert("er", "No se pudieron actualizar los pagos. Se muestran los últimos datos disponibles.");
                     return false;
                 }
+                setCloud(true);
                 SUELDOS = data || [];
                 renderAT();
                 renderDashboardSummary();
@@ -5970,17 +5830,17 @@
                 const q = id
                     ? sb.from("bw_sueldos").update(payload).eq("id", id)
                     : sb.from("bw_sueldos").insert(payload);
-                const { error } = await q;
+                const { error } = await withLoading(() => q);
                 if (error) {
                     showAlert(
                         "er",
-                        "No se pudo guardar el sueldo. Ejecuta supabase.sql y revisa permisos.",
+                        "No se pudo guardar el sueldo. Revisá la conexión y los permisos.",
                     );
                     return;
                 }
                 resetMonthlySueldoForm();
                 showSaved("md-su-saved");
-                await loadSueldos(false);
+                if (!await loadSueldos()) return;
                 showAlert("ok", id ? "Pago actualizado." : "Pago guardado.");
             }
 
@@ -6021,17 +5881,17 @@
                 const q = id
                     ? sb.from("bw_sueldos").update(payload).eq("id", id)
                     : sb.from("bw_sueldos").insert(payload);
-                const { error } = await q;
+                const { error } = await withLoading(() => q);
                 if (error) {
                     showAlert(
                         "er",
-                        "No se pudo guardar el sueldo. Ejecuta supabase.sql y revisa permisos.",
+                        "No se pudo guardar el sueldo. Revisá la conexión y los permisos.",
                     );
                     return;
                 }
                 resetSueldoForm();
                 showSaved("svsu");
-                await loadSueldos(false);
+                if (!await loadSueldos()) return;
                 showAlert("ok", id ? "Pago de sueldo actualizado." : "Pago de sueldo guardado.");
             }
 
@@ -6091,7 +5951,7 @@
                     showAlert("er", "No se pudo borrar el pago.");
                     return;
                 }
-                await loadSueldos(false);
+                if (!await loadSueldos()) return;
                 showAlert("ok", "Pago borrado.");
             }
 
@@ -6116,7 +5976,54 @@
                     .forEach((el) => (el.style.display = show ? "" : "none"));
             }
 
-            async function initApp() {
+            function startPolling() {
+                if (window._poll) clearInterval(window._poll);
+                window._poll = setInterval(async () => {
+                    if (document.getElementById("app").inert) return;
+                    const poll = ++pollSequence;
+                    const seq = cloudLoadSeq;
+                    const owner = currentDataEmail();
+                    const year = getActiveYear();
+                    const [months, payments] = await Promise.all([
+                        sb.from("bw_meses").select("*").eq("email", owner).eq("anio", year),
+                        queryPayments(owner, year),
+                    ]);
+                    if (seq !== cloudLoadSeq || poll !== pollSequence ||
+                        owner !== currentDataEmail() || year !== getActiveYear()) return;
+                    if (months.error || payments.error || !months.data || !payments.data) {
+                        setCloud(false);
+                        return;
+                    }
+                    const current = document.getElementById("smd").value;
+                    let refreshDetail = false;
+                    for (const row of months.data) {
+                        if (row.mes === current && (diasDirty || (curTab === "md" && isEditingDias()))) continue;
+                        if (applyMesFromServer(row) && row.mes === current) refreshDetail = true;
+                    }
+                    SUELDOS = payments.data;
+                    setCloud(true);
+                    calcR();
+                    renderAT();
+                    if (curTab === "su") renderSueldos();
+                    if (curTab === "md") {
+                        if (refreshDetail) onMC(true);
+                        else refreshMdTotalsOnly();
+                    }
+                    if (
+                        curTab === "ch" &&
+                        !document
+                            .getElementById("chtbody")
+                            ?.contains(document.activeElement)
+                    ) {
+                        loadMisSolicitudes();
+                    }
+                }, 15000);
+            }
+
+            function initApp() {
+                return withLoading(initializeApp);
+            }
+            async function initializeApp() {
                 try {
                     initializeActiveYearOnce();
                     renderYearSelect();
@@ -6125,71 +6032,36 @@
                     if (isAdm) await loadAdminUsers();
                     await loadTarifas();
                     await loadPorcExtraFromDB();
-                    const loaded = await loadCloud();
-                    await loadSueldos(false);
+                    const loaded = await loadCloud(true);
+                    if (loaded === "sinPagos") {
+                        // Las solicitudes no dependen del historial de pagos. Evitar saldos ficticios.
+                        document.getElementById("maintabs").style.display = "none";
+                        document.getElementById("bref").closest(".dcard").style.display = "none";
+                        document.getElementById("year-select").disabled = true;
+                        document.getElementById("abox").innerHTML =
+                            '<div class="alert aer" role="alert">No se pudieron cargar los pagos. Podés cargar horas del año actual. <button class="bsave" onclick="location.reload()">Reintentar</button></div>';
+                        await showTab("ch");
+                        return;
+                    }
                     if (!loaded) {
-                        ldmsg("No se pudo cargar la nube");
-                        showAlert(
-                            "er",
-                            "No se pudo cargar la información desde Supabase. Revisá las tablas, columnas o permisos RLS.",
-                        );
+                        document.getElementById("maintabs").style.display = "none";
+                        document.querySelectorAll("#app .wrap > :not(#abox)").forEach((el) => el.style.display = "none");
+                        document.getElementById("abox").innerHTML =
+                            '<div class="alert aer" role="alert">No se pudieron cargar los meses, bonos y pagos. Revisá la conexión. <button class="bsave" onclick="location.reload()">Reintentar</button></div>';
                         return;
                     }
                     if (isAdm) renderAdminUserSelect();
-                    applyInitialMonthDefaults();
+                    selectLoadedMonth(true);
                     renderBonos();
                     renderBcfg();
                     onMC(true);
                     calcR();
                     renderAT();
-                    loadDashboardPendingCount();
                     fetchDolar();
                     setEditable(isAdm);
                     setCloud(true);
 
-                    if (window._poll) clearInterval(window._poll);
-                    window._poll = setInterval(async () => {
-                        const { data: mr } = await sb
-                            .from("bw_meses")
-                            .select(
-                                "mes,anio,email,hrs_oficina,hrs_evento,gastos,adelantos,dias,tarifa_oficina,tarifa_evento",
-                            )
-                            .eq("email", currentDataEmail())
-                            .eq("anio", getActiveYear());
-                        if (!mr) return;
-                        const curMes =
-                            curTab === "md"
-                                ? document.getElementById("smd")?.value
-                                : null;
-                        if (curMes && (diasDirty || isEditingDias()))
-                            syncMergedToMD(curMes);
-                        mr.forEach((r) => {
-                            if (curTab === "md" && r.mes === curMes) return;
-                            applyMesFromServer(r, false);
-                        });
-                        const { data: sueldoRows } = await sb
-                            .from("bw_sueldos")
-                            .select("*")
-                            .eq("email", currentDataEmail())
-                            .eq("anio", getActiveYear())
-                            .order("fecha_pago", { ascending: false })
-                            .order("created_at", { ascending: false });
-                        if (sueldoRows) SUELDOS = sueldoRows;
-                        calcR();
-                        renderAT();
-                        if (curTab === "su") renderSueldos();
-                        if (curTab === "md") {
-                            refreshMdTotalsOnly();
-                        }
-                        if (
-                            curTab === "ch" &&
-                            !document
-                                .getElementById("chtbody")
-                                ?.contains(document.activeElement)
-                        ) {
-                            loadMisSolicitudes();
-                        }
-                    }, 15000);
+                    startPolling();
 
                     const dtb = document.getElementById("dtb");
                     if (dtb) {
@@ -6258,96 +6130,76 @@
                 const s = String(v).trim();
                 return s !== "" && Number.isFinite(Number.parseFloat(s));
             }
-            function recalcGastosAdelantosFromDiasGuardados(m) {
-                if (!MD[m]) return;
-                const guardados = Array.isArray(MD[m].dias) ? MD[m].dias : [];
-                const dias = mergeDias(m, guardados);
-                let hO = 0,
-                    hE = 0,
-                    gas = 0,
-                    adel = 0,
-                    bonDia = 0;
-                let hasJornadas = false;
-                let hasPlanillaImportes = false;
-                const { oficina: tO, evento: tE } = getTarifasForMes(m);
-                dias.forEach((r) => {
-                    let h = Number.parseFloat(r.horas);
-                    if (!Number.isFinite(h) || h <= 0)
-                        h = calculateTimeDiff(r.horaInicio, r.horaFin);
-                    if (r.tipo === "Oficina") {
-                        hO += h;
-                        hasJornadas = true;
-                    } else if (r.tipo === "Evento") {
-                        hE += h;
-                        hasJornadas = true;
-                    }
+            function horasDia(r) {
+                const h = Number(r.horas);
+                return Number.isFinite(h) && h > 0
+                    ? h
+                    : calculateTimeDiff(r.horaInicio, r.horaFin);
+            }
+            function esJornada(r) {
+                return r.tipo === "Oficina" || r.tipo === "Evento";
+            }
+            function recalcGastosAdelantosFromDiasGuardados(m, force = false) {
+                const d = MD[m];
+                if (!d) return;
+                // La planilla editada es la fuente de los totales antes de guardar.
+                const dias = getDiasForCalc(m);
+                const { oficina, evento } = getTarifasForMes(m);
+                let hO = 0, hE = 0, gas = 0, adel = 0, bonos = 0;
+                let hayJornadas = false, hayImportes = false;
+                for (const r of dias) {
+                    const h = horasDia(r);
+                    if (esJornada(r)) hayJornadas = true;
+                    if (r.tipo === "Oficina") hO += h;
+                    if (r.tipo === "Evento") hE += h;
                     if (hasAmountValue(r.gastos) || hasAmountValue(r.adelanto))
-                        hasPlanillaImportes = true;
-                    gas += Number.parseFloat(r.gastos) || 0;
-                    adel += Number.parseFloat(r.adelanto) || 0;
-                    const tarifa =
-                        r.tipo === "Evento"
-                            ? tE
-                            : r.tipo === "Oficina"
-                              ? tO
-                              : 0;
-                    const cobrarDia = h * tarifa;
-                    const bono = BONOS.find((b) => b.id == r.bono);
-                    bonDia += bono ? bonoMonto(bono, cobrarDia) : 0;
-                });
-                if (guardados.length) MD[m].bonosDia = bonDia;
-                else MD[m].bonosDia = 0;
-                if (guardados.length && hasJornadas) {
-                    MD[m].hrsOficina = hO;
-                    MD[m].hrsEvento = hE;
+                        hayImportes = true;
+                    gas += Number(r.gastos) || 0;
+                    adel += Number(r.adelanto) || 0;
+                    const tarifa = r.tipo === "Evento" ? evento : r.tipo === "Oficina" ? oficina : 0;
+                    bonos += bonoMonto(r, h, tarifa);
                 }
-                if (!hasPlanillaImportes) return;
-                MD[m].gastos = gas;
-                MD[m].adelantos = adel;
+                d.bonosDia = bonos;
+                if (hayJornadas || force) {
+                    d.hrsOficina = hO;
+                    d.hrsEvento = hE;
+                }
+                if (hayImportes || force) {
+                    d.gastos = gas;
+                    d.adelantos = adel;
+                }
             }
             function setTotalesInput(id, val) {
                 const el = document.getElementById(id);
                 if (el && document.activeElement !== el) el.value = val || "";
             }
-            function planillaTieneGastosOAdelantos(m) {
-                return getDiasForCalc(m).some(
-                    (r) =>
-                        hasAmountValue(r.gastos) || hasAmountValue(r.adelanto),
-                );
-            }
+            const camposTotales = {
+                hrsOficina: "dho", hrsEvento: "dhe", gastos: "dgs", adelantos: "dad",
+            };
             function updateTotalesPlanillaLock(m) {
-                const sync = planillaTieneGastosOAdelantos(m);
-                const hintG = document.getElementById("dgs-hint");
-                const hintA = document.getElementById("dad-hint");
-                if (hintG) hintG.textContent = sync ? "(suma planilla)" : "";
-                if (hintA) hintA.textContent = sync ? "(suma planilla)" : "";
-                ["dgs", "dad"].forEach((id) => {
+                const dias = getDiasForCalc(m);
+                const conHoras = dias.some(esJornada);
+                const conImportes = dias.some(
+                    (r) => hasAmountValue(r.gastos) || hasAmountValue(r.adelanto),
+                );
+                for (const id of Object.values(camposTotales)) {
                     const el = document.getElementById(id);
-                    if (!el) return;
-                    if (sync) {
-                        el.readOnly = true;
-                        el.style.background = "var(--surface2)";
-                        el.style.cursor = "default";
-                    } else if (isAdm) {
-                        el.readOnly = false;
-                        el.style.background = "";
-                        el.style.cursor = "";
-                    }
-                });
+                    if (!el) continue;
+                    const sync = id === "dho" || id === "dhe" ? conHoras : conImportes;
+                    const hint = document.getElementById(id + "-hint");
+                    if (hint) hint.textContent = sync ? "(suma planilla)" : "";
+                    el.readOnly = !isAdm || sync;
+                    el.style.background = el.readOnly ? "var(--surface2)" : "";
+                    el.style.cursor = el.readOnly ? "default" : "";
+                    el.title = sync ? "Suma automática del detalle día a día" : "";
+                }
             }
             function onTotalesManualInput(field) {
                 const m = document.getElementById("smd")?.value;
-                if (!m || !MD[m]) return;
-                if (planillaTieneGastosOAdelantos(m)) {
-                    recalcTotalesFromDias(m);
-                    return;
-                }
-                if (field === "gastos")
-                    MD[m].gastos =
-                        Number.parseFloat(document.getElementById("dgs")?.value) || 0;
-                else
-                    MD[m].adelantos =
-                        Number.parseFloat(document.getElementById("dad")?.value) || 0;
+                const el = document.getElementById(camposTotales[field]);
+                if (!isAdm || !MD[m] || !el || el.readOnly) return;
+                MD[m][field] = Number(el.value) || 0;
+                diasDirty = true;
                 calcD();
                 renderAT();
             }
@@ -6358,7 +6210,7 @@
                 window._tarifaSub = sb
                     .channel("public:bw_config")
                     .on(
-                        "postgresChanges",
+                        "postgres_changes",
                         {
                             event: "*",
                             schema: "public",
@@ -6367,17 +6219,17 @@
                         (payload) => {
                             const row = payload.new || payload.old;
                             if (row?.key === "tarifa_oficina") {
-                                tarifaOficina = Number(row.value) || 7000;
+                                tarifaOficina = numberOrDefault(row.value, 7000);
                                 setTarifaInputs();
                                 calcAll();
                             }
                             if (row?.key === "tarifa_evento") {
-                                tarifaEvento = Number(row.value) || 7000;
+                                tarifaEvento = numberOrDefault(row.value, 7000);
                                 setTarifaInputs();
                                 calcAll();
                             }
                             if (row?.key === "porc_extra") {
-                                porcExtra = Number(row.value) || 50;
+                                porcExtra = numberOrDefault(row.value, 50);
                                 loadPorcExtra();
                                 calcAll();
                             }
@@ -6389,6 +6241,9 @@
             async function showTab(id) {
                 if (!isAdm && (id === "md" || id === "cfg" || id === "su")) {
                     id = "ch";
+                }
+                if (curTab === "md") {
+                    if (id === "md" || !discardDetailChanges()) return;
                 }
                 curTab = id;
                 ["ra", "md", "ch", "su", "cfg"].forEach((t) => {
@@ -6431,8 +6286,11 @@
                     const source =
                         document.getElementById("smr")?.value ||
                         document.getElementById("smd")?.value;
-                    if (sel && source) sel.value = source;
-                    loadSueldos(false);
+                    if (sel && source && sel.value !== source) {
+                        sel.value = source;
+                        resetSueldoForm();
+                    }
+                    loadSueldos();
                     renderSueldos();
                 }
                 if (id === "cfg" && isAdm) {
@@ -6559,10 +6417,14 @@
                 document.getElementById("stxt").textContent =
                     "Obteniendo precio...";
                 document.getElementById("sdot").className = "dot dy";
+                const source = document.getElementById("dolar-source");
                 const tf = async (u, p) => {
                     const r = await fetch(u);
                     if (!r.ok) throw 0;
-                    return p(await r.json());
+                    const price = Number(p(await r.json()));
+                    if (!Number.isFinite(price) || price <= 0) throw new Error("Cotización inválida");
+                    source.textContent = new URL(u).hostname;
+                    return price;
                 };
                 try {
                     dolar = await tf(
@@ -6595,7 +6457,7 @@
                     document.getElementById("sdot").className = "dot dg";
                     document.getElementById("stxt").textContent =
                         "Precio actualizado correctamente";
-                    showAlert("ok", "✓ Dólar blue: " + fmt(dolar));
+
                 } else {
                     document.getElementById("dars").textContent = "—";
                     document.getElementById("dtm").textContent =
@@ -6631,14 +6493,31 @@
             function bonoValor(b) {
                 return Number(b?.valor ?? b?.porc ?? 0) || 0;
             }
-            function bonoMonto(b, base) {
+            function esBonoNocturno(b) {
+                return /\b(?:nocturn[oa]s?|nocturnidad|noche)\b/.test(textoNormalizado(b.name));
+            }
+            function bonoMonto(r, horas, tarifa) {
+                const b = BONOS.find((item) => item.id == r.bono);
+                if (!b) return 0;
                 const valor = bonoValor(b);
-                return bonoTipo(b) === "fijo" ? valor : (base * valor) / 100;
+                const fijo = bonoTipo(b) === "fijo";
+                if (!esBonoNocturno(b))
+                    return fijo ? valor : (horas * tarifa * valor) / 100;
+
+                if (!esJornada(r) || horas <= 0) return 0;
+                const { total, night } = shiftMinutes(r.horaInicio, r.horaFin);
+                if (!night) return 0;
+                // El fijo corresponde a un turno completo. El porcentaje usa solo
+                // minutos nocturnos reales, sin superar las horas liquidadas.
+                if (fijo) return (valor * night) / total;
+                return (Math.min(night / 60, horas) * tarifa * valor) / 100;
             }
             function bonoLabel(b) {
-                return bonoTipo(b) === "fijo"
+                const label = bonoTipo(b) === "fijo"
                     ? `${fmt(bonoValor(b))} fijo`
                     : `${bonoValor(b)}% extra`;
+                if (!esBonoNocturno(b)) return label;
+                return label + (bonoTipo(b) === "fijo" ? " proporcional" : "") + " · 21:00–06:00";
             }
             function selBono(id) {
                 const m = getMesSafe();
@@ -6718,26 +6597,16 @@
                 return !!(el && document.getElementById("dtb")?.contains(el));
             }
             function applyMesFromServer(r) {
-                if (r.email && dataEmail(r.email) !== currentDataEmail())
-                    return;
-                const prev = MD[r.mes] || {};
-                const dias = parseDiasField(r.dias);
-                MD[r.mes] = {
-                    hrsOficina: Number(r.hrs_oficina) || 0,
-                    hrsEvento: Number(r.hrs_evento) || 0,
-                    gastos: Number(r.gastos) || 0,
-                    adelantos: Number(r.adelantos) || 0,
-                    dias,
-                    tarifaOficina: numberOrDefault(
-                        r.tarifa_oficina,
-                        prev.tarifaOficina ?? tarifaOficina,
-                    ),
-                    tarifaEvento: numberOrDefault(
-                        r.tarifa_evento,
-                        prev.tarifaEvento ?? tarifaEvento,
-                    ),
-                };
+                if (!MESES.includes(r.mes) || dataEmail(r.email) !== currentDataEmail() ||
+                    Number(r.anio) !== getActiveYear()) return false;
+                const prev = MD[r.mes];
+                const next = stateFromRow(r);
+                if (prev && Object.keys(next).every(key => key === "dias"
+                    ? JSON.stringify(prev.dias) === JSON.stringify(next.dias)
+                    : prev[key] === next[key])) return false;
+                MD[r.mes] = next;
                 recalcGastosAdelantosFromDiasGuardados(r.mes);
+                return true;
             }
             function refreshMdTotalsOnly() {
                 const m = document.getElementById("smd")?.value;
@@ -6752,6 +6621,35 @@
                 }
                 calcD();
             }
+
+            let detailSnapshot = null;
+            function snapshotDetail(month) {
+                detailSnapshot = { month, data: JSON.stringify(MD[month]) };
+            }
+
+            function discardDetailChanges() {
+                if (!diasDirty) return true;
+                if (!confirm("Hay cambios sin guardar en la planilla. ¿Descartarlos y continuar?")) return false;
+                if (detailSnapshot) MD[detailSnapshot.month] = JSON.parse(detailSnapshot.data);
+                diasDirty = false;
+                diasEditUntil = 0;
+                return true;
+            }
+
+            function changeDetailMonth(select) {
+                if (!discardDetailChanges()) {
+                    select.value = detailSnapshot.month;
+                    return;
+                }
+                selectReportMonth(select.value);
+                onMC(true);
+            }
+
+            window.addEventListener("beforeunload", (event) => {
+                if (!diasDirty) return;
+                event.preventDefault();
+                event.returnValue = true;
+            });
 
             async function onMC(force) {
                 const m = document.getElementById("smd").value;
@@ -6770,6 +6668,7 @@
                 renderMonthlySueldos();
                 renderBonos();
                 setEditable(isAdm);
+                snapshotDetail(m);
                 diasDirty = false;
             }
 
@@ -6851,33 +6750,34 @@
                     .join("");
             }
 
+            function dayTone(r) {
+                if (r.feriado) return "holiday";
+                if (r.esFin) return "weekend";
+                switch (r.tipo) {
+                    case "Oficina": return "office";
+                    case "Evento": return "event";
+                    case "Fin de semana": return "weekend";
+                    case "Feriado": return "holiday";
+                    default: return "";
+                }
+            }
             function rowH(r, i, tO, tE) {
-                const esFer = !!r.feriado;
-                const esFin = r.esFin;
                 const descVal = escAttr(r.desc || "");
                 const detVal = escAttr(r.detGastos || "");
-                let rowBg = "";
-                if (esFer) rowBg = "background:var(--row-fer);";
-                else if (esFin) rowBg = "background:var(--row-weekend);";
-                else if (r.tipo === "Oficina")
-                    rowBg = "background:var(--row-oficina);";
-                else if (r.tipo === "Evento")
-                    rowBg = "background:var(--row-evento);";
 
-                const hrs = Number.parseFloat(r.horas) || 0;
+                const hrs = horasDia(r);
                 const tarifa =
                     r.tipo === "Evento" ? tE : r.tipo === "Oficina" ? tO : 0;
                 const cobrar = hrs * tarifa;
                 const bonoSel = r.bono || "";
-                const bono = BONOS.find((b) => b.id == bonoSel);
-                const extraDia = bono ? bonoMonto(bono, cobrar) : 0;
+                const extraDia = bonoMonto(r, hrs, tarifa);
                 const totalDia = cobrar + extraDia;
 
                 const bonoOpts = [
                     `<option value="" ${bonoSel ? "" : "selected"}>—</option>`,
                     ...BONOS.map(
                         (b) =>
-                            `<option value="${b.id}" ${bonoSel == b.id ? "selected" : ""}>${escHtml(String(b.name || b.id).split(" — ")[0] || b.id)}</option>`,
+                            `<option value="${b.id}" ${bonoSel == b.id ? "selected" : ""}>${escHtml(esBonoNocturno(b) ? b.name : String(b.name || b.id).split(" — ")[0] || b.id)}</option>`,
                     ),
                 ]
                     .join("");
@@ -6904,27 +6804,22 @@
                             `<option value="${t}" ${r.tipo === t ? "selected" : ""}>${t || "—"}</option>`,
                     )
                     .join("");
-                const feriadoRow = esFer
-                    ? `<tr class="feriado-note" style="background:var(--row-fer);"><td colspan="11" style="padding:3px 8px;font-size:10px;color:var(--row-text-fer);font-style:italic;">🏛️ FERIADO — ${escHtml(r.feriado)}</td></tr>`
+                const feriadoRow = r.feriado
+                    ? `<tr class="feriado-note" data-tone="holiday"><td colspan="11"><strong>Feriado</strong> · ${escHtml(r.feriado)}</td></tr>`
                     : "";
-                const diaClr = esFer
-                    ? "var(--row-text-fer)"
-                    : esFin
-                      ? "var(--row-text-weekend)"
-                      : "var(--muted)";
 
-                return `${feriadoRow}<tr id="dr${i}" style="${rowBg}" class="${animClass}">
-                <td class="c-fd" data-label="Fecha"><span class="df">${r.fecha}</span><span class="dd" style="color:${diaClr}">${r.dia}</span></td>
+                return `${feriadoRow}<tr id="dr${i}" data-tone="${dayTone(r)}" data-tipo="${escAttr(r.tipo)}" class="${animClass}">
+                <td class="c-fd" data-label="Fecha"><span class="df">${r.fecha}</span><span class="dd">${r.dia}</span></td>
                 <td data-label="Tipo de jornada"><select onchange="upD(${i},'tipo',this.value);recalcRow(${i});updateRowBg(${i});" title="Tipo de jornada"><optgroup label="Tipo">${tipoOpts}</optgroup></select></td>
                 <td data-label="Hora inicio"><input type="text" class="inp-24h" value="${fmtHora24(r.horaInicio) || ""}" placeholder="08:00" maxlength="5" inputmode="numeric" title="Hora inicio 24h" oninput="upD(${i},'horaInicio',this.value);autoCalcListHrs(${i});" onblur="upD(${i},'horaInicio',this.value);autoCalcListHrs(${i}, true);" /></td>
                 <td data-label="Hora fin"><input type="text" class="inp-24h" value="${fmtHora24(r.horaFin) || ""}" placeholder="17:00" maxlength="5" inputmode="numeric" title="Hora fin 24h" oninput="upD(${i},'horaFin',this.value);autoCalcListHrs(${i});" onblur="upD(${i},'horaFin',this.value);autoCalcListHrs(${i}, true);" /></td>
-                <td data-label="Horas"><input type="number" value="${r.horas || ""}" placeholder="0" min="0" step="0.5" title="Horas" oninput="upD(${i},'horas',this.value);recalcRow(${i});" /></td>
+                <td data-label="Horas"><input type="number" value="${escAttr(r.horas || hrs || "")}" placeholder="0" min="0" max="24" step="0.5" title="Horas" oninput="upD(${i},'horas',this.value);recalcRow(${i});" /></td>
                 <td class="c-desc" data-label="Lugar / descripción"><input value="${descVal}" placeholder="Lugar" title="${descVal}" oninput="upD(${i},'desc',this.value);" /></td>
-                <td data-label="Gastos ($)"><input type="number" value="${r.gastos || ""}" placeholder="0" min="0" step="100" title="Gastos $" oninput="upD(${i},'gastos',this.value);recalcTotalesFromDias(null,true);" /></td>
+                <td data-label="Gastos ($)"><input type="number" value="${escAttr(r.gastos || "")}" placeholder="0" min="0" step="100" title="Gastos $" oninput="upD(${i},'gastos',this.value);recalcTotalesFromDias();" /></td>
                 <td class="c-det" data-label="Detalle de gastos"><input value="${detVal}" placeholder="Detalle" title="${detVal}" oninput="upD(${i},'detGastos',this.value);" /></td>
-                <td data-label="Adelanto ($)"><input type="number" value="${r.adelanto || ""}" placeholder="0" min="0" step="100" title="Adelanto $" oninput="upD(${i},'adelanto',this.value);recalcTotalesFromDias(null,true);" /></td>
+                <td data-label="Adelanto ($)"><input type="number" value="${escAttr(r.adelanto || "")}" placeholder="0" min="0" step="100" title="Adelanto $" oninput="upD(${i},'adelanto',this.value);recalcTotalesFromDias();" /></td>
                 <td data-label="Bono"><select onchange="upD(${i},'bono',this.value);recalcRow(${i});" title="Bono del día">${bonoOpts}</select></td>
-                <td class="c-cob" data-label="Total del día" id="cobrar${i}">${totalDia > 0 ? fmt(totalDia) + (extraDia > 0 ? ` <span style="font-size:11px;color:var(--muted)">(+${fmt(extraDia)})</span>` : "") : "—"}</td>
+                <td class="c-cob${totalDia > 0 ? " has-total" : ""}" data-label="Total del día" id="cobrar${i}">${totalDia > 0 ? fmt(totalDia) + (extraDia > 0 ? ` <span style="font-size:11px;color:var(--muted)">(+${fmt(extraDia)})</span>` : "") : "—"}</td>
               </tr>`;
             }
 
@@ -6933,50 +6828,36 @@
                 const r = MD[m]?._diasMerged?.[i];
                 const tr = document.getElementById("dr" + i);
                 if (!r || !tr) return;
-                let bg = "";
-                if (r.feriado) bg = "var(--row-fer)";
-                else if (r.esFin) bg = "var(--row-weekend)";
-                else if (r.tipo === "Oficina") bg = "var(--row-oficina)";
-                else if (r.tipo === "Evento") bg = "var(--row-evento)";
-                tr.style.background = bg;
+                tr.dataset.tone = dayTone(r);
+                tr.dataset.tipo = r.tipo;
             }
 
-            function recalcRow(i) {
+            function recalcRow(i, refresh = true) {
                 const m = document.getElementById("smd").value;
                 const dias = MD[m]._diasMerged || [];
                 const r = dias[i];
                 if (!r) return;
                 const { oficina: tO, evento: tE } = getTarifasForMes(m);
-                const hrs = Number.parseFloat(r.horas) || 0;
+                const hrs = horasDia(r);
                 const tarifa =
                     r.tipo === "Evento" ? tE : r.tipo === "Oficina" ? tO : 0;
                 const cobrar = hrs * tarifa;
-                const bono = BONOS.find((b) => b.id == r.bono);
-                const extraDia = bono ? bonoMonto(bono, cobrar) : 0;
+                const extraDia = bonoMonto(r, hrs, tarifa);
                 const totalDia = cobrar + extraDia;
                 const el = document.getElementById("cobrar" + i);
                 if (el) {
-                    if (cobrar > 0) {
-                        el.innerHTML =
-                            totalDia > 0
-                                ? fmt(totalDia) +
-                                  (extraDia > 0
-                                      ? ` <span style="font-size:11px;color:var(--muted)">(+${fmt(extraDia)})</span>`
-                                      : "")
-                                : "";
-                        el.style.color = "var(--green)";
+                    el.classList.toggle("has-total", totalDia > 0);
+                    if (totalDia > 0) {
+                        el.innerHTML = fmt(totalDia) + (extraDia > 0
+                            ? ` <span style="font-size:11px;color:var(--muted)">(+${fmt(extraDia)})</span>`
+                            : "");
                     } else {
                         el.textContent = "—";
-                        el.style.color = "var(--muted)";
                     }
                 }
-                recalcTotalesFromDias(m);
+                if (refresh) recalcTotalesFromDias(m);
             }
 
-            function setTotalesInputForced(id, val) {
-                const el = document.getElementById(id);
-                if (el) el.value = val || "";
-            }
             function syncPlanillaFromDOM(m) {
                 if (!MD[m]) return;
                 if (!MD[m]._diasMerged?.length)
@@ -7022,58 +6903,9 @@
                 if (!m || !MD[m]) return;
                 if (!MD[m]._diasMerged?.length)
                     MD[m]._diasMerged = mergeDias(m, MD[m].dias || []);
-                const dias = MD[m]._diasMerged || [];
-                const { oficina: tO, evento: tE } = getTarifasForMes(m);
-                let hO = 0,
-                    hE = 0,
-                    gas = 0,
-                    adel = 0,
-                    bonDia = 0;
-                let hasPlanillaImportes = false;
-                dias.forEach((r) => {
-                    let h = Number.parseFloat(r.horas);
-                    if (!Number.isFinite(h) || h <= 0)
-                        h = calculateTimeDiff(r.horaInicio, r.horaFin);
-                    if (r.tipo === "Oficina") hO += h;
-                    else if (r.tipo === "Evento") hE += h;
-                    if (hasAmountValue(r.gastos) || hasAmountValue(r.adelanto))
-                        hasPlanillaImportes = true;
-                    gas += Number.parseFloat(r.gastos) || 0;
-                    adel += Number.parseFloat(r.adelanto) || 0;
-                    const tarifa =
-                        r.tipo === "Evento"
-                            ? tE
-                            : r.tipo === "Oficina"
-                              ? tO
-                              : 0;
-                    const hrsDia =
-                        Number.parseFloat(r.horas) ||
-                        calculateTimeDiff(r.horaInicio, r.horaFin);
-                    const cobrarDia = hrsDia * tarifa;
-                    const bono = BONOS.find((b) => b.id == r.bono);
-                    bonDia += bono ? bonoMonto(bono, cobrarDia) : 0;
-                });
-                const syncImportes = force || hasPlanillaImportes;
-                const nextGas = syncImportes ? gas : MD[m].gastos || 0;
-                const nextAdel = syncImportes ? adel : MD[m].adelantos || 0;
-                MD[m].hrsOficina = hO;
-                MD[m].hrsEvento = hE;
-                MD[m].gastos = nextGas;
-                MD[m].adelantos = nextAdel;
-                MD[m].bonosDia = bonDia;
-                if (force) {
-                    setTotalesInputForced("dho", hO || "");
-                    setTotalesInputForced("dhe", hE || "");
-                    setTotalesInputForced("dgs", nextGas || "");
-                    setTotalesInputForced("dad", nextAdel || "");
-                } else {
-                    if (!isEditingDias()) {
-                        setTotalesInput("dho", hO || "");
-                        setTotalesInput("dhe", hE || "");
-                    }
-                    setTotalesInput("dgs", nextGas || "");
-                    setTotalesInput("dad", nextAdel || "");
-                }
+                recalcGastosAdelantosFromDiasGuardados(m, force);
+                for (const [field, id] of Object.entries(camposTotales))
+                    setTotalesInput(id, MD[m][field]);
                 updateTotalesPlanillaLock(m);
                 calcD();
                 renderAT();
@@ -7084,25 +6916,28 @@
                 if (!MD[m]._diasMerged)
                     MD[m]._diasMerged = mergeDias(m, MD[m].dias || []);
                 const dias = MD[m]._diasMerged;
-                if (dias[i]) dias[i][f] = v;
+                if (!dias[i] || String(dias[i][f] ?? "") === String(v)) return;
+                const wasShift = f === "tipo" && esJornada(dias[i]);
+                const wasAmount = (f === "gastos" || f === "adelanto") &&
+                    hasAmountValue(dias[i][f]);
+                dias[i][f] = v;
+                // Al vaciar la última fila, descartar su suma anterior.
+                if (wasShift && !dias.some(esJornada)) {
+                    MD[m].hrsOficina = 0;
+                    MD[m].hrsEvento = 0;
+                }
+                if (wasAmount && !dias.some((r) => hasAmountValue(r.gastos) || hasAmountValue(r.adelanto))) {
+                    MD[m].gastos = 0;
+                    MD[m].adelantos = 0;
+                }
                 diasDirty = true;
                 diasEditUntil = Date.now() + 60000;
             }
 
             async function saveTot() {
                 const m = document.getElementById("smd").value;
-                if (MD[m]?._diasMerged?.length || MD[m]?.dias?.length)
-                    recalcTotalesFromDias(m);
-                else if (isAdm) {
-                    MD[m].hrsOficina =
-                        Number.parseFloat(document.getElementById("dho").value) || 0;
-                    MD[m].hrsEvento =
-                        Number.parseFloat(document.getElementById("dhe").value) || 0;
-                    MD[m].gastos =
-                        Number.parseFloat(document.getElementById("dgs").value) || 0;
-                    MD[m].adelantos =
-                        Number.parseFloat(document.getElementById("dad").value) || 0;
-                }
+                recalcTotalesFromDias(m);
+                if (!validarPlanilla(m)) return;
                 const b = document.getElementById("bsvt");
                 b.disabled = true;
                 b.textContent = "Guardando...";
@@ -7110,6 +6945,8 @@
                 b.disabled = false;
                 b.textContent = "Guardar totales";
                 if (ok) {
+                    diasDirty = false;
+                    diasEditUntil = 0;
                     showSaved("svt");
                     calcD();
                     renderAT();
@@ -7124,21 +6961,8 @@
             }
             async function saveDias() {
                 const m = document.getElementById("smd").value;
-                syncMergedToMD(m);
-                const merged = MD[m]._diasMerged || [];
-                MD[m].dias = merged.filter(
-                    (r) =>
-                        r.tipo ||
-                        r.horaInicio ||
-                        r.horaFin ||
-                        r.horas ||
-                        r.gastos ||
-                        r.adelanto ||
-                        r.desc ||
-                        r.detGastos ||
-                        r.bono,
-                );
                 recalcTotalesFromDias(m);
+                if (!validarPlanilla(m)) return;
                 const b = document.getElementById("bsvd");
                 b.disabled = true;
                 b.textContent = "Guardando...";
@@ -7240,6 +7064,9 @@
             }
 
             function renderDashboardSummary() {
+                const notice = document.getElementById("period-notice");
+                if (notice && !notice.hidden && !diasDirty && MESES.some(monthHasActivity))
+                    notice.hidden = true;
                 const mes = document.getElementById("smr")?.value || getMesSafe();
                 const monthLabel = document.getElementById("dashboard-month-label");
                 if (monthLabel) monthLabel.textContent = `${mes} ${getActiveYear()}`;
@@ -7282,6 +7109,7 @@
                 const status = document.getElementById("sol-filter-status");
                 const month = document.getElementById("sol-filter-month");
                 const employee = document.getElementById("sol-filter-user");
+                document.getElementById("sol-filter-type").value = "";
                 if (status) status.value = "pendiente";
                 if (month) month.value = document.getElementById("smr")?.value || "";
                 if (employee) employee.value = isAdm ? currentDataEmail() : "";
@@ -7401,7 +7229,7 @@
                     const u = dolar
                         ? `<td class="num" style="color:var(--muted);font-size:11px;">${finalMes ? fmtU(finalMes / dolar) : "—"}</td>`
                         : "";
-                    h += `<tr><td><span class="mlink" onclick="goMes('${m}')">${m}</span></td>
+                    h += `<tr><td><button type="button" class="mlink" style="background:none;border:0;font:inherit" onclick="goMes('${m}')">${m}</button></td>
                   <td class="num">${d.hrsOficina || "—"}</td><td class="num">${d.hrsEvento || "—"}</td>
                   <td class="num">${tot ? fmt(tot) : "—"}</td>
                   <td class="num">${bonosDia ? `<span style="color:var(--green);">${fmt(bonosDia)}</span>` : "—"}</td>
@@ -7427,10 +7255,14 @@
                 renderDashboardSummary();
             }
             function goMes(m) {
-                document.getElementById("smd").value = m;
-                diasDirty = false;
+                selectReportMonth(m);
+                if (!isAdm) {
+                    calcR();
+                    document.querySelector("#tab-ra .stitle").scrollIntoView();
+                    return;
+                }
+                resetMonthlySueldoForm();
                 showTab("md");
-                onMC(true);
             }
 
             let xlsxLoadPromise = null;
@@ -7701,7 +7533,7 @@
                     setSaveFeedback("success", "Cambios guardados en la nube.");
                 const b = document.getElementById("abox");
                 const c = t === "ok" ? "aok" : t === "er" ? "aer" : "awn";
-                b.innerHTML = `<div class="alert ${c}">${msg}</div>`;
+                b.innerHTML = `<div class="alert ${c}">${escHtml(msg)}</div>`;
                 clearTimeout(b._t);
                 b._t = setTimeout(() => {
                     const el = b.firstChild;
@@ -7718,7 +7550,8 @@
                     loadDashboardPendingCount();
                 const b = document.getElementById("chabox");
                 const c = t === "ok" ? "aok" : t === "er" ? "aer" : "awn";
-                b.innerHTML = `<div class="alert ${c}">${msg}</div>`;
+                b.innerHTML = `<div class="alert ${c}">${escHtml(msg)}</div>`;
+                if (t === "er") b.scrollIntoView({ block: "nearest" });
                 clearTimeout(b._t);
                 b._t = setTimeout(() => {
                     const el = b.firstChild;
@@ -7878,14 +7711,19 @@
                     Number.parseInt(document.getElementById("chdia").value) || 1;
                 const tipo = document.getElementById("chtipo").value;
 
-                const horaInicio = normalizeTime24(
-                    document.getElementById("chinicio").value,
-                );
-                const horaFin = normalizeTime24(
-                    document.getElementById("chfin").value,
-                );
-                const horas =
-                    Number.parseFloat(document.getElementById("chhoras").value) || 0;
+                const inicio = document.getElementById("chinicio").value.trim();
+                const fin = document.getElementById("chfin").value.trim();
+                const horaInicio = normalizeTime24(inicio);
+                const horaFin = normalizeTime24(fin);
+                const horas = calculateTimeDiff(horaInicio, horaFin);
+                if ((inicio || fin) && (!horaInicio || !horaFin)) {
+                    showAlertCH("er", "Completá ambos horarios con horas válidas de 00:00 a 23:59.");
+                    return;
+                }
+                if (horaInicio && !horas) {
+                    showAlertCH("er", "La jornada debe durar al menos 15 minutos para sumar media hora.");
+                    return;
+                }
 
                 const desc = document.getElementById("chdesc").value.trim();
                 const gastos =
@@ -7916,7 +7754,7 @@
                     return;
                 }
 
-                const tieneHoras = horas > 0 || (horaInicio && horaFin);
+                const tieneHoras = horas > 0;
                 const tieneGastos = gastos > 0 || adelanto > 0;
                 if (!tieneHoras && !tieneGastos && !desc) {
                     showAlertCH(
@@ -7931,6 +7769,7 @@
                 const dia = DIAS_ES[jsDate.getDay()];
 
                 const btn = document.getElementById("chbtn");
+                if (btn.disabled) return;
                 btn.disabled = true;
                 btn.textContent = "Enviando...";
 
@@ -7964,13 +7803,13 @@
                     showAlertCH(
                         "er",
                         needSql
-                            ? "❌ En Supabase → SQL Editor ejecutá <strong>supabase.sql</strong> completo."
+                            ? "No se pudo enviar la solicitud. Pedile al administrador que revise la configuración de Supabase."
                             : "❌ Error al enviar: " + msg,
                     );
                 } else {
                     showAlertCH(
                         "ok",
-                        "✅ Solicitud enviada. El admin la va a revisar pronto.",
+                        "Solicitud enviada para revisión.",
                     );
                     document.getElementById("chinicio").value = "";
                     document.getElementById("chfin").value = "";
@@ -7984,17 +7823,44 @@
             }
 
             function estadoBadge(e) {
-                if (e === "aprobado")
+                if (e === "aprobada" || e === "aprobado")
                     return `<span style="background:var(--green-bg);color:var(--green);border:1px solid rgba(34,197,94,.25);padding:3px 8px;border-radius:5px;font-size:11px;font-weight:700;">✓ Aprobado</span>`;
-                if (e === "rechazado")
+                if (e === "rechazada" || e === "rechazado")
                     return `<span style="background:var(--red-bg);color:var(--red);border:1px solid rgba(248,113,113,.25);padding:3px 8px;border-radius:5px;font-size:11px;font-weight:700;">✗ Rechazado</span>`;
                 return `<span style="background:var(--amber-bg);color:var(--amber);border:1px solid rgba(251,191,36,.25);padding:3px 8px;border-radius:5px;font-size:11px;font-weight:700;">⏳ Pendiente</span>`;
+            }
+
+            let visibleRequests = [];
+
+            function resetRequestFilters() {
+                for (const field of ["status", "month", "type", "user"])
+                    document.getElementById("sol-filter-" + field).value = "";
+                loadMisSolicitudes();
+            }
+
+            function exportRequests() {
+                if (!visibleRequests.length || document.getElementById("sol-export").disabled) return;
+                const rows = visibleRequests.map((row) => {
+                    const { detalle, bonoId } = leerBonoSolicitud(row);
+                    const bono = BONOS.find((item) => item.id === bonoId)?.name || "";
+                    return { ...row, detalle, bono };
+                });
+                const file = new Blob([Solicitudes.csv(rows)], { type: "text/csv;charset=utf-8" });
+                const link = document.createElement("a");
+                link.href = URL.createObjectURL(file);
+                link.download = `solicitudes-${getActiveYear()}.csv`;
+                link.click();
+                setTimeout(() => URL.revokeObjectURL(link.href), 1000);
             }
 
             async function loadMisSolicitudes() {
                 const tb = document.getElementById("chtbody");
                 if (!tb) return;
                 const loadSeq = ++solicitudesLoadSeq;
+                clearTimeout(solicitudesSearchTimer);
+                const exportButton = document.getElementById("sol-export");
+                exportButton.disabled = true;
+                const typeFilter = document.getElementById("sol-filter-type").value;
 
                 const admBtns = document.getElementById("adm-sol-btns");
                 const solTitle = document.getElementById("sol-title");
@@ -8017,6 +7883,7 @@
                 const userFilter = isAdm
                     ? document.getElementById("sol-filter-user")?.value.trim() || ""
                     : "";
+                if (typeFilter) q = q.eq("tipo", typeFilter);
                 if (statusFilter) q = q.eq("estado", statusFilter);
                 if (monthFilter) q = q.eq("mes", monthFilter);
                 if (userFilter) q = q.ilike("empleado_email", `%${userFilter}%`);
@@ -8026,17 +7893,32 @@
                 if (error) {
                     const count = document.getElementById("sol-results-count");
                     if (count) count.textContent = "No se pudieron cargar las solicitudes. Revisá la conexión.";
-                    if (!solicitudesRenderKey)
-                        tb.innerHTML = `<div style="text-align:center;color:var(--red);padding:28px;font-size:13px;">No se pudieron actualizar las solicitudes.</div>`;
+                    solicitudesRenderKey = "";
+                    visibleRequests = [];
+                    tb.replaceChildren();
                     return;
                 }
                 const rows = data || [];
+                visibleRequests = rows;
+                const reportsAvailable = typeof Solicitudes !== "undefined";
+                exportButton.disabled = !rows.length || !reportsAvailable;
                 const count = document.getElementById("sol-results-count");
-                if (count) count.textContent = `${rows.length} solicitud${rows.length === 1 ? "" : "es"} encontrada${rows.length === 1 ? "" : "s"}`;
+                const label = rows.length === 1 ? "1 solicitud" : rows.length + " solicitudes";
+                if (reportsAvailable) {
+                    const totals = Solicitudes.totales(rows);
+                    count.textContent = [
+                        label, totals.horas.toLocaleString("es-AR") + " h",
+                        "Gastos " + fmt(totals.gastos),
+                        "Adelantos " + fmt(totals.adelantos),
+                    ].join(" · ");
+                } else {
+                    count.textContent = label + " · Totales y CSV no disponibles.";
+                }
                 const nextRenderKey = JSON.stringify([
                     dataEmail(cu?.email),
                     isAdm,
                     statusFilter,
+                    typeFilter,
                     monthFilter,
                     userFilter,
                     rows,
@@ -8044,7 +7926,7 @@
                 if (nextRenderKey === solicitudesRenderKey) return;
 
                 if (!rows.length) {
-                    tb.innerHTML = `<div style="text-align:center;color:var(--muted);padding:28px;font-size:13px;">${isAdm ? "No hay solicitudes pendientes." : "No tenés solicitudes enviadas."}</div>`;
+                    tb.innerHTML = `<div style="text-align:center;color:var(--muted);padding:28px;font-size:13px;">No hay solicitudes que coincidan con estos filtros.</div>`;
                     solicitudesRenderKey = nextRenderKey;
                     return;
                 }
@@ -8066,7 +7948,7 @@
               <div id="sol-row-${escHtml(String(r.id))}" style="border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin-bottom:10px;background:var(--surface);transition:box-shadow .15s;" class="anim-row">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
                   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                    ${isAdm ? `<input type="checkbox" class="sol-chk" data-id="${escHtml(String(r.id))}" style="cursor:pointer;width:15px;height:15px;accent-color:var(--accent);flex-shrink:0;"/>` : ""}
+                    ${isAdm && r.estado === "pendiente" ? `<input type="checkbox" class="sol-chk" aria-label="Seleccionar solicitud de ${escAttr(r.empleado_email)} del ${escAttr(r.fecha)}" data-id="${escHtml(String(r.id))}" style="cursor:pointer;width:15px;height:15px;accent-color:var(--accent);flex-shrink:0;"/>` : ""}
                     ${isAdm ? `<span style="font-size:11px;font-weight:600;color:var(--muted);background:var(--surface2);padding:2px 8px;border-radius:4px;">👤 ${escHtml(String(r.empleado_email || "").split("@")[0])}</span>` : ""}
                     <span style="font-size:11px;font-weight:700;color:var(--accent);background:var(--accent-light);padding:2px 8px;border-radius:4px;">Año ${escHtml(String(r.anio || String(r.fecha || "").slice(-4)))}</span>
                     <span style="font-weight:600;font-size:13px;">${escHtml(String(r.mes || ""))}</span>
@@ -8084,11 +7966,11 @@
                   <span style="margin-left:auto;">🕐 ${new Date(r.created_at).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
                 </div>
                 ${
-                    isAdm
+                    isAdm && r.estado === "pendiente"
                         ? `<div style="display:flex;gap:6px;margin-top:8px;border-top:1px solid var(--border);padding-top:8px;">
                   <button onclick="accionSolicitud('${escHtml(String(r.id))}','aprobar')" style="flex:1;background:var(--green-bg);color:var(--green);border:1px solid rgba(34,197,94,.25);border-radius:6px;padding:5px 10px;cursor:pointer;font-size:12px;font-weight:700;font-family:var(--sans);transition:background .12s;" onmouseover="this.style.background='rgba(34,197,94,.18)'" onmouseout="this.style.background='var(--green-bg)'">✓ Aprobar</button>
                   <button onclick="accionSolicitud('${escHtml(String(r.id))}','rechazar')" style="flex:1;background:var(--amber-bg);color:var(--amber);border:1px solid rgba(251,191,36,.25);border-radius:6px;padding:5px 10px;cursor:pointer;font-size:12px;font-weight:700;font-family:var(--sans);transition:background .12s;" onmouseover="this.style.background='rgba(251,191,36,.18)'" onmouseout="this.style.background='var(--amber-bg)'">✗ Rechazar</button>
-                  <button onclick="accionSolicitud('${escHtml(String(r.id))}','borrar')" style="background:var(--red-bg);color:var(--red);border:1px solid rgba(248,113,113,.25);border-radius:6px;padding:5px 10px;cursor:pointer;font-size:12px;font-weight:700;font-family:var(--sans);transition:background .12s;" onmouseover="this.style.background='rgba(248,113,113,.18)'" onmouseout="this.style.background='var(--red-bg)'">🗑</button>
+                  <button aria-label="Eliminar solicitud" onclick="accionSolicitud('${escHtml(String(r.id))}','borrar')" style="background:var(--red-bg);color:var(--red);border:1px solid rgba(248,113,113,.25);border-radius:6px;padding:5px 10px;cursor:pointer;font-size:12px;font-weight:700;font-family:var(--sans);transition:background .12s;" onmouseover="this.style.background='rgba(248,113,113,.18)'" onmouseout="this.style.background='var(--red-bg)'">🗑</button>
                 </div>`
                         : ""
                 }
@@ -8102,6 +7984,8 @@
             }
 
             function scheduleSolicitudSearch() {
+                solicitudesLoadSeq++;
+                document.getElementById("sol-export").disabled = true;
                 if (solicitudesSearchTimer) clearTimeout(solicitudesSearchTimer);
                 solicitudesSearchTimer = setTimeout(loadMisSolicitudes, 300);
             }
@@ -8125,6 +8009,7 @@
                     return;
                 }
 
+                if (accion !== "aprobar" && !confirm(`Se eliminarán ${ids.length} solicitudes. ¿Continuar?`)) return;
                 solicitudesBatchRunning = true;
                 try {
                     let successful = 0;
@@ -8155,6 +8040,7 @@
                     .from("bw_solicitudes")
                     .delete()
                     .eq("id", id)
+                    .eq("estado", "pendiente")
                     .select("id")
                     .maybeSingle();
                 if (error) throw error;
@@ -8162,7 +8048,8 @@
             }
 
             async function accionSolicitud(id, accion, batch = false) {
-                if (solicitudesBatchRunning && !batch) return false;
+                if (!isAdm || (solicitudesBatchRunning && !batch)) return false;
+                if (!batch && accion !== "aprobar" && !confirm("Se eliminará la solicitud. ¿Continuar?")) return false;
                 try {
                     if (accion === "aprobar") {
                         const applied = await aplicarSolicitud(id);
@@ -8180,6 +8067,7 @@
                         row.remove();
                     }
                     if (!batch) {
+                        await loadMisSolicitudes();
                         const message = accion === "aprobar"
                             ? "Solicitud aprobada y aplicada."
                             : accion === "rechazar"
@@ -8212,6 +8100,7 @@
                 const owner = dataEmail(row.email);
                 const m = stateFromRow(row);
                 if (year === getActiveYear() && owner === currentDataEmail()) {
+                    ++pollSequence;
                     MD[mes] = m;
                     calcR();
                     renderAT();
@@ -8264,35 +8153,11 @@
                         data: { session },
                     } = await sb.auth.getSession();
                     if (!session) {
-                        setTimeout(() => hideLoading(showLoginScreen), 800);
+                        hideLoading(showLoginScreen);
                         return;
                     }
 
-                    const email = session.user.email;
-                    MD = {};
-                    BONOS = [];
-                    selBonos = {};
-                    dolar = null;
-                    dolarT = null;
-                    viewedEmail = "";
-                    adminUsers = [];
-                    initialMonthDefaultsApplied = false;
-                    cargaHorasDateApplied = false;
-                    if (window._poll) {
-                        clearInterval(window._poll);
-                        window._poll = null;
-                    }
-                    const { data: rd } = await sb
-                        .from("bw_roles")
-                        .select("rol")
-                        .eq("email", email)
-                        .maybeSingle();
-                    const rol = resolveRol(email, rd?.rol);
-                    cu = {
-                        email,
-                        rol,
-                        display: rol === "admin" ? "Administrador" : "Empleado",
-                    };
+                    cu = await readProfile(session.user);
                     hideLoading(() => {
                         document.getElementById("app").style.display = "block";
                         document.getElementById("tbu").textContent = cu.display;

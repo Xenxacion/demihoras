@@ -1,7 +1,6 @@
 -- ============================================================
 -- BACKUP COMPLETO — BRADEM WIFI 2026
 -- Fecha: 06/05/2026
--- Proyecto Supabase: okusszgwseinqxynykvh
 -- ============================================================
 -- Correr en: Supabase → SQL Editor
 -- IMPORTANTE: correr en orden de arriba hacia abajo
@@ -55,7 +54,7 @@ create table if not exists bw_meses (
   bonos_sel      jsonb default '[]'::jsonb,
   tarifa_oficina numeric default 7000,
   tarifa_evento  numeric default 7000,
-  email          text default 'neienowo@gmail.com',
+  email          text default auth.email(),
   primary key (email, mes)
 );
 
@@ -170,14 +169,7 @@ create publication supabase_realtime for table bw_meses, bw_solicitudes, bw_conf
 
 
 -- ── 6. DATOS INICIALES — ROLES ──────────────────────────────
--- Reemplazá los emails si cambian
--- Admin principal
-insert into bw_roles (email, rol) values ('bradem@gmail.com', 'admin')
-  on conflict do nothing;
-
--- Empleado
-insert into bw_roles (email, rol) values ('neienowo@gmail.com', 'empleado')
-  on conflict do nothing;
+-- Los roles se asignan en privado a cuentas verificadas en Auth.
 
 
 -- ── 7. DATOS INICIALES — BONOS ──────────────────────────────

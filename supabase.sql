@@ -675,10 +675,7 @@ begin
 end $$;
 
 -- 5) Datos iniciales
-insert into bw_roles (email, rol) values
-  ('bradem@gmail.com', 'admin'),
-  ('neienowo@gmail.com', 'empleado')
-on conflict (email) do update set rol = excluded.rol;
+-- Los roles se asignan en privado a cuentas verificadas en Auth.
 
 insert into bw_bonos (id, name, descripcion, porc, tipo, valor) values
   (1, 'Bono 1 - Presentismo', 'Sin ausencias en el mes', 10, 'porcentaje', 10),
