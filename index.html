@@ -3235,6 +3235,9 @@
                 <button type="button" class="tab" onclick="showTab('ch')" id="tab-btn-ch" aria-controls="tab-ch">
                     📤 Cargar Horas
                 </button>
+                <button type="button" class="tab" onclick="showTab('gastos')" id="tab-btn-gastos" aria-controls="tab-gastos">
+                    Gastos
+                </button>
                 <button type="button"
                     class="tab adm"
                     onclick="showTab('su')"
@@ -3782,6 +3785,45 @@
                     </button>
                 </div>
 
+                <div id="tab-gastos" class="tab-content" style="display: none">
+                    <form id="g-form" class="decard" novalidate onsubmit="event.preventDefault(); enviarGasto()">
+                        <div class="dehead">
+                            <div class="g-heading">
+                                <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+                                    <path d="M5 3l2 1.5L9.5 3 12 4.5 14.5 3 17 4.5 19 3v18l-2-1.5-2.5 1.5-2.5-1.5L9.5 21 7 19.5 5 21zM9 9h6M9 12h2M14 12h1M9 15h6"/>
+                                </svg>
+                                <div><h3>Gastos del día</h3><p id="g-mode">Registrá un gasto sin cargar horas.</p></div>
+                            </div>
+                            <span id="g-date"></span>
+                        </div>
+                        <div class="debody">
+                            <div class="g-fields">
+                                <div class="def">
+                                    <label for="g-mes">Mes</label>
+                                    <select id="g-mes" required onchange="actualizarDiasGasto()"></select>
+                                </div>
+                                <div class="def">
+                                    <label for="g-dia">Día</label>
+                                    <select id="g-dia" required onchange="actualizarFechaGasto()"></select>
+                                </div>
+                                <div class="def g-amount">
+                                    <label for="g-monto">Importe ($)</label>
+                                    <input id="g-monto" type="text" inputmode="decimal" required autocomplete="off" maxlength="16" placeholder="0,00" />
+                                </div>
+                                <div class="def g-detail">
+                                    <label for="g-detalle">Detalle del gasto</label>
+                                    <input id="g-detalle" type="text" maxlength="500" required placeholder="Ej. Traslado al evento" />
+                                </div>
+                                <button id="g-enviar" type="submit" class="bsave" disabled>
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13M22 2 15 22 11 13 2 9Z"/></svg>
+                                    <span id="g-action">Enviar gasto</span>
+                                </button>
+                            </div>
+                            <p id="g-owner" class="g-note" role="status"></p>
+                            <div id="g-status" role="status" aria-live="polite"></div>
+                        </div>
+                    </form>
+                </div>
                 <div id="tab-ch" class="tab-content" style="display: none">
                     <div
                         id="emp-resumen-btn"
@@ -4157,7 +4199,7 @@
                             </button>
                         </div>
                     </div>
-                    <div class="decard">
+                    <div class="decard" id="requests-card">
                         <div class="dehead">
                             <h3 id="sol-title">Solicitudes</h3>
                             <div
@@ -4241,6 +4283,7 @@
                                         <option value="">Todas las jornadas</option>
                                         <option>Oficina</option>
                                         <option>Evento</option>
+                                        <option value="Gasto">Solo gastos</option>
                                     </select>
                                 </label>
                                 <label id="sol-filter-user-wrap" style="display:none">Empleado
@@ -4571,6 +4614,10 @@
                 if (curTab === "ch") {
                     applyCargaHorasCurrentDateOnce();
                     chGetDiasSemana();
+                    loadMisSolicitudes();
+                }
+                if (curTab === "gastos") {
+                    actualizarDiasGasto();
                     loadMisSolicitudes();
                 }
                 if (curTab === "su") renderSueldos();
@@ -6023,7 +6070,7 @@
                         else refreshMdTotalsOnly();
                     }
                     if (
-                        curTab === "ch" &&
+                        (curTab === "ch" || curTab === "gastos") &&
                         !document
                             .getElementById("chtbody")
                             ?.contains(document.activeElement)
@@ -6159,15 +6206,15 @@
                 const dias = getDiasForCalc(m);
                 const { oficina, evento } = getTarifasForMes(m);
                 let hO = 0, hE = 0, gas = 0, adel = 0, bonos = 0;
-                let hayJornadas = false, hayImportes = false;
+                let hayJornadas = false, hayGastos = false, hayAdelantos = false;
                 for (const r of dias) {
                     const h = horasDia(r);
                     if (esJornada(r)) hayJornadas = true;
                     if (r.tipo === "Oficina") hO += h;
                     if (r.tipo === "Evento") hE += h;
-                    if (hasAmountValue(r.gastos) || hasAmountValue(r.adelanto))
-                        hayImportes = true;
-                    gas += Number(r.gastos) || 0;
+                    if (hasAmountValue(r.gastos)) hayGastos = true;
+                    if (hasAmountValue(r.adelanto)) hayAdelantos = true;
+                    gas += Math.round((Number(r.gastos) || 0) * 100);
                     adel += Number(r.adelanto) || 0;
                     const tarifa = r.tipo === "Evento" ? evento : r.tipo === "Oficina" ? oficina : 0;
                     bonos += bonoMonto(r, h, tarifa);
@@ -6177,10 +6224,8 @@
                     d.hrsOficina = hO;
                     d.hrsEvento = hE;
                 }
-                if (hayImportes || force) {
-                    d.gastos = gas;
-                    d.adelantos = adel;
-                }
+                if (hayGastos || force) d.gastos = gas / 100;
+                if (hayAdelantos || force) d.adelantos = adel;
             }
             function setTotalesInput(id, val) {
                 const el = document.getElementById(id);
@@ -6192,13 +6237,12 @@
             function updateTotalesPlanillaLock(m) {
                 const dias = getDiasForCalc(m);
                 const conHoras = dias.some(esJornada);
-                const conImportes = dias.some(
-                    (r) => hasAmountValue(r.gastos) || hasAmountValue(r.adelanto),
-                );
+                const conGastos = dias.some(r => hasAmountValue(r.gastos));
+                const conAdelantos = dias.some(r => hasAmountValue(r.adelanto));
                 for (const id of Object.values(camposTotales)) {
                     const el = document.getElementById(id);
                     if (!el) continue;
-                    const sync = id === "dho" || id === "dhe" ? conHoras : conImportes;
+                    const sync = id === "dgs" ? conGastos : id === "dad" ? conAdelantos : conHoras;
                     const hint = document.getElementById(id + "-hint");
                     if (hint) hint.textContent = sync ? "(suma planilla)" : "";
                     el.readOnly = !isAdm || sync;
@@ -6259,7 +6303,8 @@
                     if (id === "md" || !discardDetailChanges()) return;
                 }
                 curTab = id;
-                ["ra", "md", "ch", "su", "cfg"].forEach((t) => {
+                const tabs = ["ra", "md", "ch", "gastos", "su", "cfg"];
+                tabs.forEach((t) => {
                     const el = document.getElementById("tab-" + t);
                     if (!el) return;
                     if (t === id) {
@@ -6269,7 +6314,7 @@
                         el.classList.add("tab-content");
                     } else el.style.display = "none";
                 });
-                ["ra", "md", "ch", "su", "cfg"].forEach((t) => {
+                tabs.forEach((t) => {
                     const el = document.getElementById("tab-btn-" + t);
                     if (el) {
                         const adm =
@@ -6290,8 +6335,16 @@
                     calcR();
                     renderAT();
                 }
-                if (id === "ch") {
-                    if (!applyCargaHorasCurrentDateOnce()) chGetDiasSemana();
+                if (id === "ch" || id === "gastos") {
+                    const target = document.getElementById("tab-" + id);
+                    const card = document.getElementById("requests-card");
+                    if (card.parentElement !== target) {
+                        target.append(card);
+                        solicitudesRenderKey = "";
+                        document.getElementById("chtbody").replaceChildren();
+                    }
+                    if (id === "gastos") prepararGasto();
+                    else if (!applyCargaHorasCurrentDateOnce()) chGetDiasSemana();
                     loadMisSolicitudes();
                 }
                 if (id === "su") {
@@ -6414,7 +6467,8 @@
                 new Intl.NumberFormat("es-AR", {
                     style: "currency",
                     currency: "ARS",
-                    maximumFractionDigits: 0,
+                    minimumFractionDigits: Number.isInteger(Number(n)) ? 0 : 2,
+                    maximumFractionDigits: 2,
                 }).format(n);
             const fmtU = (n) =>
                 new Intl.NumberFormat("es-AR", {
@@ -6939,9 +6993,8 @@
                     MD[m].hrsOficina = 0;
                     MD[m].hrsEvento = 0;
                 }
-                if (wasAmount && !dias.some((r) => hasAmountValue(r.gastos) || hasAmountValue(r.adelanto))) {
-                    MD[m].gastos = 0;
-                    MD[m].adelantos = 0;
+                if (wasAmount && !dias.some((r) => hasAmountValue(r[f]))) {
+                    MD[m][f === "gastos" ? "gastos" : "adelantos"] = 0;
                 }
                 diasDirty = true;
                 diasEditUntil = Date.now() + 60000;
@@ -7558,6 +7611,11 @@
                 }, 5000);
             }
             function showAlertCH(t, msg) {
+                if (curTab === "gastos") {
+                    mostrarAvisoGasto(t, msg);
+                    if (t === "ok") loadDashboardPendingCount();
+                    return;
+                }
                 if (t === "er") setSaveFeedback("error", msg);
                 if (t === "ok" && msg.toLowerCase().includes("solicitud"))
                     loadDashboardPendingCount();
@@ -7677,9 +7735,12 @@
 
             function chGetDiasSemana() {
                 const mes = document.getElementById("chmes")?.value || "Abril";
+                llenarDias(mes, document.getElementById("chdia"));
+                chUpdateFecha();
+            }
+            function llenarDias(mes, sel) {
                 const mi = MESES.indexOf(mes);
                 const total = new Date(getActiveYear(), mi + 1, 0).getDate();
-                const sel = document.getElementById("chdia");
                 const prev = sel?.value;
                 if (!sel) return;
                 sel.innerHTML = "";
@@ -7694,7 +7755,7 @@
                     sel.appendChild(opt);
                 }
                 if (prev && prev <= total) sel.value = prev;
-                chUpdateFecha();
+                else if (prev && sel.id === "g-dia") sel.value = String(total);
             }
             function chUpdateFecha() {
                 calcHorasCH(false);
@@ -7717,6 +7778,169 @@
                 const chmes = document.getElementById("chmes");
                 if (chmes) chmes.addEventListener("change", chGetDiasSemana);
             });
+
+            let envioGasto = null;
+            let consultaDestino = 0;
+            let enviandoGasto = false;
+            async function prepararGasto() {
+                if (enviandoGasto) return;
+                const mes = document.getElementById("g-mes");
+                const hoy = new Date();
+                const primeraVez = !mes.options.length;
+                if (primeraVez) {
+                    for (const nombre of MESES) mes.add(new Option(nombre, nombre));
+                    mes.value = MESES[hoy.getMonth()];
+                }
+                actualizarDiasGasto();
+                if (primeraVez) {
+                    const dia = document.getElementById("g-dia");
+                    dia.value = String(Math.min(hoy.getDate(), dia.options.length));
+                    actualizarFechaGasto();
+                }
+                const consulta = ++consultaDestino;
+                const boton = document.getElementById("g-enviar");
+                const destino = document.getElementById("g-owner");
+                const modo = document.getElementById("g-mode");
+                boton.disabled = true;
+                modo.textContent = "Consultando la planilla de destino…";
+                destino.replaceChildren();
+                try {
+                    const { data, error } = await sb.rpc("bw_destino_gasto");
+                    if (consulta !== consultaDestino) return;
+                    if (error?.code === "PGRST202" || error?.code === "42883") {
+                        modo.textContent = "Gastos todavía no está habilitado.";
+                        destino.textContent = isAdm
+                            ? "Aplicá la actualización de Gastos en Supabase y recargá la página. Podés seguir usando Cargar Horas."
+                            : "Administración debe habilitar los gastos. Mientras tanto podés seguir usando Cargar Horas.";
+                        return;
+                    }
+                    if (error || !data?.empleado_email || typeof data.automatico !== "boolean")
+                        throw new Error("Destino no disponible");
+                    modo.textContent = data.automatico
+                        ? "Se suma al instante, sin aprobación."
+                        : "Se suma a la planilla cuando lo aprueben.";
+                    document.getElementById("g-action").textContent = data.automatico ? "Registrar gasto" : "Enviar gasto";
+                    destino.textContent = "Planilla de " + data.empleado_email + " · Los gastos del mismo día se suman y conservan sus detalles.";
+                    boton.disabled = false;
+                } catch {
+                    if (consulta !== consultaDestino) return;
+                    modo.textContent = "No se pudo verificar la cuenta de destino.";
+                    const retry = document.createElement("button");
+                    retry.type = "button";
+                    retry.className = "bsync";
+                    retry.textContent = "Reintentar";
+                    retry.onclick = prepararGasto;
+                    destino.replaceChildren(retry);
+                }
+            }
+            function actualizarDiasGasto() {
+                llenarDias(document.getElementById("g-mes").value, document.getElementById("g-dia"));
+                actualizarFechaGasto();
+            }
+            function actualizarFechaGasto() {
+                const mes = document.getElementById("g-mes").value;
+                const dia = document.getElementById("g-dia").value;
+                document.getElementById("g-date").textContent = dia + " de " + mes.toLowerCase() + " de " + getActiveYear();
+                document.getElementById("g-status").replaceChildren();
+            }
+            function mostrarAvisoGasto(tipo, mensaje, campo) {
+                const aviso = document.getElementById("g-status");
+                aviso.className = "alert " + (tipo === "ok" ? "aok" : "aer");
+                aviso.textContent = mensaje;
+                if (campo) campo.focus();
+                if (curTab === "gastos") aviso.scrollIntoView({block:"nearest"});
+            }
+            async function enviarGasto() {
+                const boton = document.getElementById("g-enviar");
+                if (boton.disabled) return;
+                const mes = document.getElementById("g-mes");
+                const dia = document.getElementById("g-dia");
+                const monto = document.getElementById("g-monto");
+                const detalle = document.getElementById("g-detalle");
+                const mi = MESES.indexOf(mes.value);
+                const anio = getActiveYear();
+                const d = Number(dia.value);
+                if (mi < 0 || !Number.isInteger(d) || d < 1 || anio < FIRST_WORK_YEAR ||
+                    anio > 2100 || d > new Date(anio, mi + 1, 0).getDate())
+                    return mostrarAvisoGasto("er", "Elegí una fecha válida.", dia);
+                const importe = monto.value.trim();
+                const gastos = Number(importe.replace(",", "."));
+                if (!/^\d+(?:[.,]\d{1,2})?$/.test(importe) || gastos <= 0 || gastos > 1_000_000_000)
+                    return mostrarAvisoGasto("er", "Ingresá un importe mayor que cero, sin separador de miles y con hasta dos decimales.", monto);
+                const texto = detalle.value.trim();
+                if (!texto || texto.length > 500 || /[\x00-\x1f\x7f]|\[\[BRADEM_/i.test(texto))
+                    return mostrarAvisoGasto("er", "Describí el gasto en hasta 500 caracteres.", detalle);
+                const fecha = [String(d).padStart(2,"0"), String(mi + 1).padStart(2,"0"), anio].join("/");
+                // El servidor elige la cuenta y decide si el gasto requiere aprobación.
+                // Si se corta la conexión, reintentar este envío conserva su identificador.
+                const firma = JSON.stringify([cu.email, fecha, gastos, texto]);
+                if (envioGasto?.firma !== firma) envioGasto = {firma, id: crypto.randomUUID()};
+                const solicitud = {
+                    p_id: envioGasto.id, p_anio: anio, p_mes: mes.value, p_fecha: fecha,
+                    p_dia: DIAS_ES[new Date(anio, mi, d).getDay()], p_gastos: gastos, p_detalle: texto,
+                };
+                let resultado;
+                enviandoGasto = true;
+                const campos = [mes, dia, monto, detalle, boton];
+                for (const campo of campos) campo.disabled = true;
+                const accion = document.getElementById("g-action");
+                const contenido = accion.textContent;
+                accion.textContent = "Enviando…";
+                try {
+                    const { data, error } = await sb.rpc("bw_enviar_gasto", solicitud);
+                    if (error || !data?.empleado_email || !["aprobada", "pendiente"].includes(data.estado)) {
+                        mostrarAvisoGasto("er", error?.code === "22023" && /desglos/i.test(error.message || "")
+                            ? "Hay gastos manuales sin desglose en este mes. Pedile al administrador que los detalle antes de reintentar."
+                            : "No se confirmó el envío. Revisá la lista antes de volver a intentarlo.");
+                        return;
+                    }
+                    resultado = data;
+                } catch {
+                    mostrarAvisoGasto("er", "No se pudo confirmar el envío. Revisá la conexión y la lista antes de reintentar.");
+                    return;
+                } finally {
+                    enviandoGasto = false;
+                    for (const campo of campos) campo.disabled = false;
+                    accion.textContent = contenido;
+                }
+                envioGasto = null;
+                monto.value = "";
+                detalle.value = "";
+                if (curTab === "gastos") monto.focus({preventScroll:true});
+                const directo = resultado.estado === "aprobada";
+                const destino = dataEmail(resultado.empleado_email);
+                const planilla = destino === dataEmail(cu.email) ? "tu planilla" : "la planilla de " + destino;
+                mostrarAvisoGasto("ok", directo
+                    ? "Gasto del " + fecha + " registrado en " + planilla + "."
+                    : "Gasto del " + fecha + " enviado a revisión para " + destino + ".");
+                loadDashboardPendingCount();
+                if (curTab === "gastos" || curTab === "ch") loadMisSolicitudes();
+                if (!directo || destino !== currentDataEmail() || anio !== getActiveYear()) return;
+                let fila = resultado.mes;
+                if (!fila && isAdm) {
+                    // El envío no devuelve la planilla ajena. Refrescarla con los permisos de lectura habituales.
+                    const seq = ++pollSequence;
+                    try {
+                        const {data, error} = await sb.from("bw_meses").select("*")
+                            .eq("email", destino).eq("anio", anio).eq("mes", solicitud.p_mes).maybeSingle();
+                        if (seq !== pollSequence) return;
+                        if (error || !data) throw new Error("No se pudo actualizar el mes");
+                        fila = data;
+                    } catch {
+                        if (seq === pollSequence) setCloud(false);
+                        return;
+                    }
+                }
+                if (fila && Number(fila.anio) === getActiveYear() &&
+                    dataEmail(fila.email) === currentDataEmail() && fila.mes === solicitud.p_mes && !diasDirty) {
+                    ++pollSequence;
+                    MD[fila.mes] = stateFromRow(fila);
+                    calcR();
+                    renderAT();
+                    if (curTab === "md" && document.getElementById("smd").value === fila.mes)
+                        onMC(true);
+                }
+            }
 
             async function enviarSolicitud() {
                 const mes = document.getElementById("chmes").value;
@@ -7873,17 +8097,19 @@
                 clearTimeout(solicitudesSearchTimer);
                 const exportButton = document.getElementById("sol-export");
                 exportButton.disabled = true;
-                const typeFilter = document.getElementById("sol-filter-type").value;
+                const soloGastos = curTab === "gastos";
+                const typeFilter = soloGastos ? "Gasto" : document.getElementById("sol-filter-type").value;
+                document.getElementById("sol-filter-type").parentElement.style.display = soloGastos ? "none" : "";
 
                 const admBtns = document.getElementById("adm-sol-btns");
                 const solTitle = document.getElementById("sol-title");
                 const userFilterWrap = document.getElementById("sol-filter-user-wrap");
                 if (userFilterWrap) userFilterWrap.style.display = isAdm ? "grid" : "none";
-                if (admBtns) admBtns.style.display = isAdm ? "flex" : "none";
+                if (admBtns && !soloGastos) admBtns.style.display = isAdm ? "flex" : "none";
                 if (solTitle)
-                    solTitle.textContent = isAdm
-                        ? "Todas las solicitudes"
-                        : "Mis solicitudes enviadas";
+                    solTitle.textContent = soloGastos
+                        ? (isAdm ? "Gastos enviados" : "Mis gastos enviados")
+                        : (isAdm ? "Todas las solicitudes" : "Mis solicitudes enviadas");
 
                 let q = sb
                     .from("bw_solicitudes")
@@ -7913,13 +8139,17 @@
                 }
                 const rows = data || [];
                 visibleRequests = rows;
+                if (admBtns && soloGastos)
+                    admBtns.style.display = isAdm && rows.some(r => r.estado === "pendiente") ? "flex" : "none";
                 const reportsAvailable = typeof Solicitudes !== "undefined";
                 exportButton.disabled = !rows.length || !reportsAvailable;
                 const count = document.getElementById("sol-results-count");
                 const label = rows.length === 1 ? "1 solicitud" : rows.length + " solicitudes";
                 if (reportsAvailable) {
                     const totals = Solicitudes.totales(rows);
-                    count.textContent = [
+                    count.textContent = soloGastos
+                        ? (rows.length === 1 ? "1 gasto" : rows.length + " gastos") + " · " + fmt(totals.gastos)
+                        : [
                         label, totals.horas.toLocaleString("es-AR") + " h",
                         "Gastos " + fmt(totals.gastos),
                         "Adelantos " + fmt(totals.adelantos),
@@ -7939,7 +8169,7 @@
                 if (nextRenderKey === solicitudesRenderKey) return;
 
                 if (!rows.length) {
-                    tb.innerHTML = `<div style="text-align:center;color:var(--muted);padding:28px;font-size:13px;">No hay solicitudes que coincidan con estos filtros.</div>`;
+                    tb.innerHTML = `<div style="text-align:center;color:var(--muted);padding:28px;font-size:13px;">${soloGastos ? "No hay gastos para esta selección." : "No hay solicitudes que coincidan con estos filtros."}</div>`;
                     solicitudesRenderKey = nextRenderKey;
                     return;
                 }
@@ -7952,7 +8182,7 @@
                 const fmt2 = (n) =>
                     n ? `$${Number(n).toLocaleString("es-AR")}` : "—";
                 const tipoBg = (t) =>
-                    t === "Evento"
+                    t === "Gasto" ? "background:var(--amber-bg);color:var(--amber);" : t === "Evento"
                         ? "background:var(--green-bg);color:var(--green);"
                         : "background:var(--accent-light);color:var(--accent);";
                 tb.innerHTML = rows
@@ -7967,7 +8197,7 @@
                     <span style="font-weight:600;font-size:13px;">${escHtml(String(r.mes || ""))}</span>
                     <span style="font-family:var(--mono);font-size:12px;color:var(--muted);">${escHtml(String(r.fecha || ""))} · ${escHtml(String(r.dia || ""))}</span>
                     <span style="${tipoBg(r.tipo)}padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;">${escHtml(String(r.tipo || ""))}</span>
-                    <span style="font-family:var(--mono);font-size:13px;font-weight:700;color:var(--accent);">${escHtml(String(Number(r.horas) || 0))}h ${r.hora_inicio ? `· ${escHtml(rangoHora24(r.hora_inicio, r.hora_fin))}` : ""}</span>
+                    ${r.tipo === "Gasto" ? "" : `<span style="font-family:var(--mono);font-size:13px;font-weight:700;color:var(--accent);">${escHtml(String(Number(r.horas) || 0))}h ${r.hora_inicio ? `· ${escHtml(rangoHora24(r.hora_inicio, r.hora_fin))}` : ""}</span>`}
                   </div>
                   <div id="sol-estado-${escHtml(String(r.id))}">${estadoBadge(r.estado)}</div>
                 </div>
@@ -7975,6 +8205,7 @@
                   ${r.descripcion ? `<span>📍 <strong style="color:var(--text);">${escHtml(r.descripcion)}</strong></span>` : ""}
                   ${bonoIdSolicitud(r) ? `<span>🎁 Bono: <strong style="color:var(--green);">${escHtml(BONOS.find((b) => b.id == bonoIdSolicitud(r))?.name || `Bono ${bonoIdSolicitud(r)}`)}</strong></span>` : ""}
                   ${r.gastos ? `<span>💸 Gastos: <strong style="color:var(--text);">${fmt2(r.gastos)}</strong></span>` : ""}
+                  ${r.tipo === "Gasto" ? `<span class="g-request-detail">${escHtml(r.det_gastos)}</span>` : ""}
                   ${r.adelanto ? `<span>⬆ Adelanto: <strong style="color:var(--text);">${fmt2(r.adelanto)}</strong></span>` : ""}
                   <span style="margin-left:auto;">🕐 ${new Date(r.created_at).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
                 </div>
@@ -8102,6 +8333,13 @@
                     p_solicitud_id: id,
                 });
                 if (error || !row) {
+                    if (error?.code === "22023") {
+                        const aviso = /desglos/i.test(error.message || "")
+                            ? "Desglosá los importes manuales por día en Detalle Mensual y guardá la planilla antes de aprobar. La solicitud sigue pendiente."
+                            : "Revisá los datos de la solicitud y la planilla mensual. La solicitud sigue pendiente.";
+                        showAlertCH("er", aviso);
+                        return false;
+                    }
                     console.error("No se pudo aprobar la solicitud", id, error);
                     setCloud(false);
                     showAlertCH("er", "No se pudo aprobar la solicitud. No se aplicaron cambios y sigue pendiente.");
