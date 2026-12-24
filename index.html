@@ -4970,6 +4970,18 @@
                     .upsert(payload, { onConflict: "email,anio,mes" });
                 return !error;
             }
+            // Preferencia de presentación. Nunca concede permisos ni agrega cuentas.
+            async function preferredReportUser(users) {
+                if (!window.crypto?.subtle) return null;
+                const preferred = "BW7IiA2kLOThzNm3WMKcxUbEDCsW1zmPId9cLNPQgj8=";
+                const encoder = new TextEncoder();
+                const matches = await Promise.all(users.map(async user => {
+                    const input = encoder.encode("bradem:planilla-inicial:" + dataEmail(user.email));
+                    const hash = await window.crypto.subtle.digest("SHA-256", input);
+                    return btoa(String.fromCharCode(...new Uint8Array(hash))) === preferred;
+                }));
+                return users.find((_, i) => matches[i]) || null;
+            }
             async function loadAdminUsers() {
                 if (!isAdm) return;
                 const found = new Map();
@@ -5025,7 +5037,8 @@
                     }
                     const withData = adminUsers.filter(u => recent.has(u.email));
                     withData.sort((a, b) => recent.get(b.email) - recent.get(a.email));
-                    viewedEmail = (withData[0] || adminUsers[0]).email;
+                    const preferred = await preferredReportUser(adminUsers);
+                    viewedEmail = (preferred || withData[0] || adminUsers[0]).email;
                 }
                 renderAdminUserSelect();
             }
